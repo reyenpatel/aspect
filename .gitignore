@@ -1,0 +1,30 @@
+# Anchored to the repo root on purpose: an unanchored "data/" would also hide
+# source packages named data/.
+/data/
+/tiles/
+/runs/
+/logs/
+# secrets
+.env
+*.pem
+*.key
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+*.egg-info/
+# node
+node_modules/
+.next/
+# large geodata never committed (use download scripts + object storage)
+*.tif
+*.tiff
+*.pmtiles
+*.mbtiles
+*.laz
+*.las
+.DS_Store

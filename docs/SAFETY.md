@@ -1,0 +1,35 @@
+# Safety
+
+People make life-or-death decisions in avalanche terrain. This product supports planning. It never tells
+anyone that terrain or conditions are safe. **These principles override every other requirement**; if a
+feature conflicts with them, work stops until the owner decides.
+
+| # | Principle | How it is enforced | Status |
+|---|---|---|---|
+| 1 | Official forecasts are the authority: shown exactly as published, with source link and timestamp, prominently on every planning screen. Never rephrased, summarized by an LLM, recomputed or overridden. | Forecast component renders the center's published fields verbatim; end-to-end test asserts link and timestamp on every planning screen (milestone 5–6). | planned |
+| 2 | No "safe" or "go" outputs: no green-light scores, no go/no-go, no "safe route". Terrain layers describe terrain, not daily risk. | `tools/safety_lint.py` fails CI on forbidden wording in `web/`, `mobile/`, `api/src/` (tested in `tests/test_safety_lint.py`). | **enforced from milestone 1** |
+| 3 | Every derived layer shows its source, resolution, date and known limitations; coverage gaps render as "no data", never guessed. | Layer metadata is required by the tile manifest schema; the viewer refuses layers without it (milestone 3). | planned |
+| 4 | Stale data is labeled: every forecast, observation and station reading shows its timestamp; anything older than its threshold is flagged. | Ingestion stores `observed_at`/`fetched_at`; UI staleness badge with per-source thresholds; tests (milestone 5). | planned |
+| 5 | Education links; the tool is not a substitute for training, a partner, rescue gear or professional judgment. | Persistent footer and first-run notice; e2e test (milestone 3+). | planned |
+| 6 | Expert review before public launch; feedback channel for map errors. | Launch checklist in this file; "report a map error" link on every terrain layer (milestone 11). | planned |
+| 7 | Privacy: routes, locations and observations are private by default; sharing is opt-in. | Database defaults (`visibility = 'private'`); API tests (milestone 6). | planned |
+
+## Forbidden wording (principle 2)
+
+The lint rejects, case-insensitively: *safe / safer / safest / safely / unsafe / safety score*, *go/no-go*,
+*no-go*, *green light*, *good/OK/clear to go/ski*, *all clear*, *risk-free / no avalanche risk*,
+*go … route/slope/terrain/line*, and *recommended route/line*. "Unsafe" is included because labeling some
+terrain unsafe implies the rest is safe.
+
+A line that *negates* the claim (a disclaimer) can carry `safety-lint: allow` with a reason; CI prints
+every allowed line so reviewers see each exception.
+
+## Expert review
+
+Status: **not started.** An avalanche educator or forecaster reviews the terrain layers and all wording
+before the product is promoted. Record reviewer, date, scope and findings here.
+
+## Not a substitute
+
+The product is not a substitute for avalanche education, a partner, rescue gear (transceiver, probe,
+shovel) or professional judgment. Education: [avalanche.org education](https://avalanche.org/avalanche-education/).
