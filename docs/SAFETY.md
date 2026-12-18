@@ -24,6 +24,13 @@ terrain unsafe implies the rest is safe.
 A line that *negates* the claim (a disclaimer) can carry `safety-lint: allow` with a reason; CI prints
 every allowed line so reviewers see each exception.
 
+## Official text that contains forbidden words
+
+Official forecasts can themselves use words the lint forbids. For example, avalanche.org's Low-danger travel
+advice reads "Generally safe avalanche conditions." Principle 1 (show exactly as published) takes precedence
+for official text: it is displayed **verbatim, attributed and linked**, never edited. The lint covers text
+*we* write, not fetched official content. **Owner review requested** on this interpretation.
+
 ## Expert review
 
 Status: **not started.** An avalanche educator or forecaster reviews the terrain layers and all wording

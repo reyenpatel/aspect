@@ -9,17 +9,30 @@ Status values: `candidate` (not yet verified) · `verified` (terms read at the s
 
 | Data | Source | Access | License / terms | Attribution | Refresh | Status |
 |---|---|---|---|---|---|---|
-| Elevation | USGS 3D Elevation Program (3DEP) | TNM Access API; S3 bucket `prd-tnm` | to verify | to verify | static per acquisition | candidate |
-| Forest cover | NLCD / USFS tree canopy cover (MRLC) | MRLC downloads | to verify | to verify | per release | candidate |
-| Avalanche forecasts | Regional centers via avalanche.org public API | `api.avalanche.org` | to verify (no public terms found yet) | link back to the center | daily (season) | candidate |
-| Snow stations | NRCS SNOTEL (AWDB REST API) | `wcc.sc.egov.usda.gov/awdbRestApi` | to verify | to verify | hourly | candidate |
-| Weather / wind | National Weather Service API | `api.weather.gov` (requires User-Agent) | to verify | to verify | hourly | candidate |
+| Elevation | USGS 3D Elevation Program (3DEP) | TNM Access API (`tnmaccess.nationalmap.gov/api/v1/products`); files on S3 `prd-tnm` | U.S. public domain | "acknowledge the USGS as the source" | static per acquisition | verified 2026-12-18 |
+| Forest cover | USFS Tree Canopy Cover via MRLC | MRLC downloads | to verify on the dataset's metadata (USFS/USGS products are normally public domain) | to verify | annual (1985–2025 released Oct 2026) | candidate: **coverage verified** (CONUS, SE Alaska, HI, PR, USVI; not Southcentral Alaska) |
+| Avalanche forecasts | Regional centers via avalanche.org public API | `api.avalanche.org/v2/public/products/map-layer` (93 zones, 29 centers) | **no terms page found** (`/terms-of-use/`, `/terms/`, `/privacy-policy/` all 404); robots.txt allows all with `Crawl-delay: 10` | link to each center's forecast (`link` field) | daily (season) | candidate: access verified, **terms unresolved; ask avalanche.org before production use** |
+| Snow stations | NRCS SNOTEL (AWDB REST API) | `wcc.sc.egov.usda.gov/awdbRestApi/services/v1/stations` (works without a key) | to verify (USDA data, normally public domain) | to verify | hourly | candidate: access verified |
+| Weather / wind | National Weather Service API | `api.weather.gov` (requires a User-Agent; contact string set by the owner in `.env`) | public domain; must not claim as own, imply NWS endorsement, or present modified content as NWS's | identify NWS material as not subject to copyright | hourly | verified 2026-12-18 |
 | Observations / trip reports | Avalanche center public observations; trip-report sites | per site | per site; skip without permission | per site | per source | candidate |
 | Base map | OpenStreetMap-derived tiles | to choose | ODbL for OSM data (to verify per tile provider) | "© OpenStreetMap contributors" | per provider | candidate |
-| Validation (expert exposure maps) | Region-specific (see docs/REGIONS.md) | per publisher | to verify | per publisher | static | candidate |
+| Validation (expert exposure maps) | See docs/REGIONS.md: no public, licensed, expert-made US map found | — | — | — | — | open question |
+| Elevation (Alaska alt.) | Alaska DGGS RDF 2020-16, Turnagain Pass lidar (2018) | DGGS publication page | to verify | cite Wikstrom Jones et al., 2021 | static | candidate |
+| ATES (automated) | CNFAIC ATES web map (Turnagain) | web map | "All rights reserved"; automated, not expert-made | — | — | rejected as ground truth; usable for comparison only with permission |
 
 ## Verification log
 
 Each verification records date, the exact page or document read, and anything restrictive.
 
-_None yet._
+- 2026-12-18 · USGS: "USGS-authored or produced data and information are considered to be in the U.S. public
+  domain and can be freely used without permission. All we ask is that you acknowledge the USGS as the source."
+  (usgs.gov FAQ "Are USGS reports/publications copyrighted?")
+- 2026-12-18 · NWS: weather.gov/disclaimer: public domain unless noted; do not claim as own, imply endorsement,
+  or modify content and present it as NWS's.
+- 2026-12-18 · avalanche.org: robots.txt `User-agent: * / Disallow: (none) / Crawl-delay: 10`. No terms page
+  at the usual paths. **Open item:** ask avalanche.org (and each center) for written terms before launch.
+- 2026-12-18 · avalanche.org feed content: Low-danger `travel_advice` reads "Generally safe avalanche
+  conditions." It is shown verbatim per Safety principle 1; see docs/SAFETY.md.
+- 2026-12-18 · MRLC: tree canopy cover released for CONUS, Southeastern Alaska, HI, PR, USVI (1985–2025).
+- 2026-12-18 · CNFAIC mapping page: ATES web map "created using an automated computer based approach";
+  site footer "All rights reserved".
