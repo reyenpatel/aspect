@@ -9,7 +9,8 @@ reads a bundled layer when the region's manifest says ``"bundled": true``.
 
     uv run python tools/build_prototype.py [--tiles tiles] [--out dist/prototype] [--serve]
 
-Then open http://localhost:8000/ (with ``--serve``) or host ``dist/prototype/`` anywhere.
+Then open http://localhost:8000/ (with ``--serve``) or host ``dist/prototype/`` anywhere. The
+home page (``web/home/``) is ``index.html``; the 3D explorer is ``explore.html#<region>``.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ import http.server
 import json
 import shutil
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_BUNDLE = 28 * 1024 * 1024  # characters per part: under common 32 MiB per-file upload limits
@@ -57,11 +59,30 @@ def bundle_layer(src: Path, out: Path, name: str) -> list[str]:
     return parts
 
 
-def build(tiles: Path, out: Path) -> None:
+def region_summary(name: str, manifest: dict[str, Any], data_root: Path) -> dict[str, Any]:
+    """Facts the home page shows per region (from the run log when it is there)."""
+    info: dict[str, Any] = {
+        "forecast": manifest.get("forecast"),
+        "generated": manifest.get("generated"),
+    }
+    zones = manifest.get("explore", {}).get("zones")
+    run = data_root / name / "run.json"
+    if run.exists():
+        log = json.loads(run.read_text())
+        info["area_km2"] = log.get("area_km2")
+        info["ates_share"] = log.get("ates_share")
+        info["zones"] = log.get("tiles", {}).get("zones", {}).get("zones") if zones else None
+    return info
+
+
+def build(tiles: Path, out: Path, data_root: Path = ROOT / "data" / "regions") -> None:
     if out.exists():
         shutil.rmtree(out)
     (out / "tiles").mkdir(parents=True)
-    shutil.copy(ROOT / "web/terrain-viewer/index.html", out / "index.html")
+    # home page first, explorer beside it
+    shutil.copy(ROOT / "web/home/index.html", out / "index.html")
+    shutil.copytree(ROOT / "web/home/img", out / "img")
+    shutil.copy(ROOT / "web/terrain-viewer/index.html", out / "explore.html")
     index = json.loads((tiles / "index.json").read_text())
     built = []
     for region in index["regions"]:
@@ -82,7 +103,7 @@ def build(tiles: Path, out: Path) -> None:
             manifest["explore"]["zones"]["file"] = "zones.json"
         manifest["bundled"] = True
         (dst / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
-        built.append(region)
+        built.append({**region, **region_summary(region["name"], manifest, data_root)})
     (out / "tiles" / "index.json").write_text(json.dumps({"regions": built}, indent=1))
     size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
     files = sum(1 for p in out.rglob("*") if p.is_file())

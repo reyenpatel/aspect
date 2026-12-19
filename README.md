@@ -31,7 +31,8 @@ uv run python tools/build_prototype.py --serve   # writes dist/prototype/, open 
 ```
 
 `dist/prototype/` is self-contained (a few dozen files: tiles are packed per layer), so it can also be
-hosted on any static file host. Pick a region with `#vail`, `#zermatt`, ... after the address. With no
+hosted on any static file host. It opens on a home page (`web/home/`) that leads into the explorer
+(`explore.html#vail`, `#zermatt`, ...). With no
 internet base map available, the hosted copy shows terrain shading and an elevation tint instead.
 
 Docs: [Design](docs/DESIGN.md) · [Safety](docs/SAFETY.md) · [Data sources](docs/DATA_SOURCES.md) ·
