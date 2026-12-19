@@ -21,7 +21,7 @@ from typing import Any
 
 import numpy as np
 
-from terrain_pipeline import grid, model, render, sources, terrain, tiles, tiling
+from terrain_pipeline import explore, grid, model, render, sources, terrain, tiles, tiling
 from terrain_pipeline.grid import Grid
 
 LIMITATIONS_COMMON = [
@@ -170,6 +170,10 @@ def run(
         data = np.where(valid, cls, np.nan).astype(np.float64)
         tile_stats[name] = tiles.write_tiles(dem.with_data(data), colors, tdir / name, zooms)
     log["timings_s"]["tiles"] = round(time.perf_counter() - t, 1)
+
+    t = time.perf_counter()
+    tile_stats.update(explore_products(dem, res, trap, params, out, tdir, zooms))
+    log["timings_s"]["explore"] = round(time.perf_counter() - t, 1)
     log["tiles"] = tile_stats
     log["finished_at"] = datetime.now(UTC).isoformat(timespec="seconds")
 
@@ -180,6 +184,54 @@ def run(
     (out / "run.json").write_text(json.dumps(log, indent=2))
     update_index(tile_root, region)
     return log
+
+
+def explore_products(
+    dem: Grid,
+    res: model.Classified,
+    trap: np.ndarray,
+    params: model.ModelParams,
+    out: Path,
+    tdir: Path,
+    zooms: range,
+) -> dict[str, dict[str, int]]:
+    """3D terrain tiles, click-to-inspect tiles and the exposure-zone list (see explore.py)."""
+    # elevation tiles stop one zoom early: a 10 m DEM has no detail at z15 (~4 m pixels) and
+    # MapLibre overzooms the surface smoothly
+    tz = range(zooms.start, max(zooms.start + 1, zooms.stop - 1))
+    ctx = explore.context_fetcher(out / "context_terrain")
+    stats = {"terrain": explore.write_terrain_tiles(dem, tdir / "terrain", tz, context=ctx)}
+    a, layers = res.analysis, res.layers
+
+    def on_dem(arr: np.ndarray) -> np.ndarray:  # analysis grid -> DEM grid (nearest)
+        return a.with_data(np.asarray(arr, dtype=np.float64)).resample_onto(dem).data
+
+    slope = grid.read(out / "slope.tif").data
+    aspect = grid.read(out / "aspect.tif").data
+    forest = model.exposure.forest_category(layers.canopy, params.exposure)
+    rgb = explore.pack_inspect(
+        ates=np.where(res.ates < 0, np.nan, res.ates),
+        slope=slope,
+        aspect=aspect,
+        release=on_dem(layers.release),
+        reached=on_dem(layers.runout.sources > 0),
+        traps=on_dem(trap),
+        forest=on_dem(forest),
+    )
+    stats["inspect"] = explore.write_inspect_tiles(dem, rgb, tdir / "inspect", zooms.stop - 1)
+    zones = explore.exposure_zones(
+        a.with_data(model.ates(layers, params).astype(np.float64)),
+        a,
+        layers.slope,
+        layers.aspect,
+        layers.release,
+        trap,
+    )
+    stats["zones"] = {
+        "zones": len(zones["features"]),
+        "bytes": explore.write_json(tdir / "zones.geojson", zones),
+    }
+    return stats
 
 
 def dem_limitation(dem_src: sources.DemSource, resolution_m: float) -> str:
@@ -207,7 +259,8 @@ def build_manifest(
         "generated": date,
         "git_commit": commit,
         "attribution": f"{dem_src.attribution} Forest: Meta and World Resources Institute (WRI), "
-        "High Resolution Canopy Height Maps, CC BY 4.0 (imagery © 2016 Maxar).",
+        "High Resolution Canopy Height Maps, CC BY 4.0 (imagery © 2016 Maxar). "
+        + explore.CONTEXT_TERRAIN_ATTRIBUTION,
         "forecast": {"name": region.forecast_name, "url": region.forecast_url},
         "layers": [],
     }
@@ -226,6 +279,37 @@ def build_manifest(
                 "limitations": common + list(region.limitations) + meta["limitations"],
             }
         )
+    manifest["explore"] = {
+        "terrain": {
+            "tiles": "terrain/{z}/{x}/{y}.png",
+            "encoding": "terrarium",
+            "maxzoom": max(zooms.start, zooms.stop - 2),
+            "source": dem_src.title,
+            "note": "Inside the region the 3D surface is the same DEM the layers were computed "
+            "from. " + explore.CONTEXT_TERRAIN_ATTRIBUTION,
+        },
+        "inspect": {
+            "tiles": "inspect/{z}/{x}/{y}.png",
+            "zoom": zooms.stop - 1,
+            "encoding": explore.INSPECT_ENCODING,
+            "aspect_bin_deg": explore.ASPECT_BIN_DEG,
+        },
+        "zones": {
+            "file": "zones.geojson",
+            "title": "Complex and extreme terrain, by slope face",
+            "method": "Connected patches of automated ATES class 3-4 on the analysis grid, split "
+            "by aspect quadrant; patches under 3 ha are left out of the list (still shown on "
+            "the ATES layer).",
+            "source": dem_src.title + " + Meta/WRI canopy height",
+            "date": date,
+            "limitations": [
+                "A zone is where the automated map rates terrain complex or extreme. Terrain "
+                "outside the zones can still produce or be hit by avalanches.",
+                "Zone outlines follow 25 m analysis cells; edges are approximate.",
+                "Ranking is by area only. It is not a ranking of danger on any day.",
+            ],
+        },
+    }
     return manifest
 
 
