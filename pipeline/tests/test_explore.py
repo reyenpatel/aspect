@@ -107,3 +107,22 @@ def test_terrain_tiles_without_context_extend_the_edge(tmp_path: Path):
     assert pngs
     elev = explore.decode_terrarium(explore.read_png(pngs[0].read_bytes()))
     assert np.allclose(elev, 2500.0)  # no wall down to sea level at the region edge
+
+
+def test_dem_gaps_are_filled_from_context():
+    data = np.full((40, 40), 3000.0)
+    data[:, 30:] = np.nan  # e.g. across a border
+    dem = utm_grid(data, cell=10.0)
+    filled, share = explore.fill_dem_gaps(dem, lambda z, x, y: np.full((TILE, TILE), 2800.0))
+    assert not np.isnan(filled.data).any()
+    assert np.allclose(filled.data[:, 30:], 2800.0)
+    assert np.allclose(filled.data[:, :30], 3000.0)  # real DEM cells untouched
+    assert share == 0.25
+
+
+def test_relief_stops_are_increasing_percentiles():
+    dem = utm_grid(np.add.outer(np.arange(50.0), np.arange(50.0)) * 10 + 1000)
+    stops = explore.relief_stops(dem)
+    assert len(stops) == 5
+    assert stops == sorted(stops)
+    assert 1000 <= stops[0] < stops[-1] <= 1980

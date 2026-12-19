@@ -86,6 +86,8 @@ CONTEXT_TERRAIN_ATTRIBUTION = (
     "data produced using Copernicus data and information funded by the European Union - EU-DEM "
     "layers; global ETOPO1 terrain data U.S. NOAA."
 )
+# zoom -> margin around the region (share of its size) filled with context terrain
+CONTEXT_PAD = {8: 3.0, 9: 3.0, 10: 2.0, 11: 1.5, 12: 0.8, 13: 0.3}
 ContextFetch = Callable[[int, int, int], "npt.NDArray[np.float64] | None"]
 
 
@@ -115,6 +117,52 @@ def context_fetcher(cache_dir: Path) -> ContextFetch:
     return fetch
 
 
+def context_dem(target: Grid, fetch: ContextFetch, z: int = 13) -> Grid:
+    """Context elevation (``fetch`` tiles at zoom ``z``) resampled onto ``target`` (bilinear).
+
+    Used to fill gaps in a region DEM (e.g. across a national border). NaN where no tile came back.
+    """
+    tiles = list(tiles_for(_lonlat(target), z))
+    xs, ys = [t[0] for t in tiles], [t[1] for t in tiles]
+    x0, y0 = min(xs), min(ys)
+    mosaic = np.full(((max(ys) - y0 + 1) * TILE, (max(xs) - x0 + 1) * TILE), np.nan)
+    for x, y in tiles:
+        elev = fetch(z, x, y)
+        if elev is not None:
+            r, c = (y - y0) * TILE, (x - x0) * TILE
+            mosaic[r : r + TILE, c : c + TILE] = elev
+    out = np.full(target.shape, np.nan)
+    reproject(
+        source=mosaic,
+        destination=out,
+        src_transform=tile_transform(z, x0, y0),
+        src_crs=WEB_MERCATOR,
+        src_nodata=np.nan,
+        dst_transform=target.transform,
+        dst_crs=target.crs,
+        dst_nodata=np.nan,
+        resampling=Resampling.bilinear,
+    )
+    return target.with_data(out)
+
+
+def fill_dem_gaps(dem: Grid, fetch: ContextFetch, z: int = 13) -> tuple[Grid, float]:
+    """``dem`` with NaN cells filled from context elevation; returns the filled share of cells."""
+    gaps = np.isnan(dem.data)
+    if not gaps.any():
+        return dem, 0.0
+    ctx = context_dem(dem, fetch, z).data
+    filled = np.where(gaps, ctx, dem.data)
+    share = float((gaps & ~np.isnan(ctx)).mean())
+    return dem.with_data(filled), share
+
+
+def relief_stops(dem: Grid) -> list[int]:
+    """Elevation percentiles (2, 35, 70, 90, 99) for the viewer's natural colour ramp."""
+    z = dem.data[~np.isnan(dem.data)]
+    return [int(v) for v in np.percentile(z, [2, 35, 70, 90, 99])] if z.size else []
+
+
 def _pad(
     lonlat: tuple[float, float, float, float], frac: float
 ) -> tuple[float, float, float, float]:
@@ -128,20 +176,23 @@ def write_terrain_tiles(
     out_dir: Path,
     zooms: range,
     context: ContextFetch | None = None,
-    context_pad: float = 0.6,
-    context_max_zoom: int = 12,
+    context_pad: dict[int, float] | None = None,
 ) -> dict[str, int]:
     """Terrarium tiles of ``dem`` (bilinear).
 
     Pixels outside the DEM come from ``context`` (global elevation tiles) when given, else they are
-    extended from the nearest DEM cells. Up to ``context_max_zoom`` the tile set also covers a
-    margin of ``context_pad`` x the region size, so a tilted view has terrain to the horizon.
+    extended from the nearest DEM cells. With context, the tile set also covers a margin around the
+    region (``context_pad``: zoom -> margin as a share of the region size; coarse zooms reach far,
+    for the horizon of a tilted view), so the 3D surface never ends in a flat edge nearby.
     """
+    if context_pad is None:
+        context_pad = CONTEXT_PAD
     count = size = 0
     src = np.where(np.isnan(dem.data), -99999.0, dem.data)
     region = _lonlat(dem)
     for z in zooms:
-        cover = _pad(region, context_pad) if context and z <= context_max_zoom else region
+        pad = context_pad.get(z, 0.0) if context else 0.0
+        cover = _pad(region, pad) if pad else region
         for x, y in tiles_for(cover, z):
             dst = np.full((TILE, TILE), np.nan)
             reproject(

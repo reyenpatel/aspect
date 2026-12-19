@@ -21,6 +21,8 @@ Last updated 2026-12-19. Read this first, then SPEC.md, docs/REGIONS.md, docs/DA
 - Launchable prototype (2026-12-19, owner request): `tools/build_prototype.py` packs built regions and the
   viewer into `dist/prototype/` (README). A hosted copy with all four regions exists as a private Claude
   artifact.
+- Look (owner, 2026-12-19): black background, ATES as a thermal ramp (blue, yellow, orange, red), no blank
+  areas (DEM gaps filled from Tilezen tiles, flagged), Times New Roman editorial home page.
 - Next: milestone 5 (conditions hub).
 
 ## Owner decisions (override SPEC.md where they conflict)

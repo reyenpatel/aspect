@@ -135,6 +135,10 @@ def run(
         "timings_s": {},
     }
     dem, canopy = fetch_inputs(region, out, log)
+    # Gaps in the region DEM (e.g. across a border) are filled from coarser open elevation tiles,
+    # so the whole region is rated rather than left blank; the share is recorded as a limitation.
+    dem, gap_share = explore.fill_dem_gaps(dem, explore.context_fetcher(out / "context_terrain"))
+    log["dem_gap_filled_share"] = round(gap_share, 4)
     valid = ~np.isnan(dem.data)
     log["area_km2"] = round(float(valid.sum()) * dem.cell_area / 1e6, 1)
     log["cells"] = int(valid.sum())
@@ -178,7 +182,8 @@ def run(
     log["finished_at"] = datetime.now(UTC).isoformat(timespec="seconds")
 
     date = log["finished_at"][:10]
-    manifest = build_manifest(region, dem_src, zooms, date, log["git_commit"])
+    manifest = build_manifest(region, dem_src, zooms, date, log["git_commit"], gap_share)
+    manifest["explore"]["relief"] = explore.relief_stops(dem)
     tdir.mkdir(parents=True, exist_ok=True)
     (tdir / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
     (out / "run.json").write_text(json.dumps(log, indent=2))
@@ -198,7 +203,8 @@ def explore_products(
     """3D terrain tiles, click-to-inspect tiles and the exposure-zone list (see explore.py)."""
     # elevation tiles stop one zoom early: a 10 m DEM has no detail at z15 (~4 m pixels) and
     # MapLibre overzooms the surface smoothly
-    tz = range(zooms.start, max(zooms.start + 1, zooms.stop - 1))
+    # z8-9 carry only surrounding terrain, so a zoomed-out or tilted view reaches the horizon
+    tz = range(min(8, zooms.start), max(zooms.start + 1, zooms.stop - 1))
     ctx = explore.context_fetcher(out / "context_terrain")
     stats = {"terrain": explore.write_terrain_tiles(dem, tdir / "terrain", tz, context=ctx)}
     a, layers = res.analysis, res.layers
@@ -247,8 +253,21 @@ def dem_limitation(dem_src: sources.DemSource, resolution_m: float) -> str:
     )
 
 
+def gap_limitation(share: float) -> str:
+    return (
+        f"{share:.0%} of the cells had no data in the main elevation source and use coarser open "
+        "elevation data (Tilezen Terrain Tiles, about 15-30 m) instead: ratings there are less "
+        "detailed."
+    )
+
+
 def build_manifest(
-    region: sources.Region, dem_src: sources.DemSource, zooms: range, date: str, commit: str
+    region: sources.Region,
+    dem_src: sources.DemSource,
+    zooms: range,
+    date: str,
+    commit: str,
+    gap_share: float = 0.0,
 ) -> dict[str, Any]:
     manifest: dict[str, Any] = {
         "region": region.name,
@@ -265,6 +284,8 @@ def build_manifest(
         "layers": [],
     }
     common = [*LIMITATIONS_COMMON, dem_limitation(dem_src, region.resolution_m)]
+    if gap_share >= 0.005:
+        common.append(gap_limitation(gap_share))
     for name, meta in LAYERS.items():
         manifest["layers"].append(
             {
@@ -283,6 +304,7 @@ def build_manifest(
         "terrain": {
             "tiles": "terrain/{z}/{x}/{y}.png",
             "encoding": "terrarium",
+            "minzoom": min(8, zooms.start),
             "maxzoom": max(zooms.start, zooms.stop - 2),
             "source": dem_src.title,
             "note": "Inside the region the 3D surface is the same DEM the layers were computed "

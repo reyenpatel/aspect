@@ -8,41 +8,51 @@
 <link href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" rel="stylesheet">
 <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
 <style>
-  html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, sans-serif; }
-  #map { position: absolute; inset: 0; }
-  .card { position: absolute; background: #fff; border-radius: 8px; padding: 12px 14px;
-          box-shadow: 0 1px 6px rgba(0,0,0,.25); overflow: auto; }
+  html, body { margin: 0; height: 100%; font: 14px/1.45 system-ui, sans-serif; background: #000; color: #e8e8e4; }
+  a { color: #9cc3ff; }
+  #map { position: absolute; inset: 0; background: #000; }
+  .card { position: absolute; background: rgba(12,13,15,.9); border: 1px solid #26282c; border-radius: 10px;
+          padding: 12px 14px; box-shadow: 0 2px 14px rgba(0,0,0,.6); overflow: auto; backdrop-filter: blur(6px); }
   #panel { top: 10px; left: 10px; width: 330px; max-height: calc(100% - 44px); }
   #zones { top: 10px; right: 54px; width: 300px; max-height: calc(100% - 44px); display: none; }
-  .hide { float: right; font: inherit; font-size: 12px; margin: -4px -6px 4px 8px; padding: 4px 8px;
-          border: 1px solid #ccc; border-radius: 6px; background: #fff; cursor: pointer; }
-  .show { position: absolute; top: 10px; display: none; font: inherit; padding: 8px 12px; border: 0;
-          border-radius: 8px; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.25); cursor: pointer; }
+  .hide { float: right; font: inherit; font-size: 12px; margin: -4px -6px 4px 8px; padding: 4px 8px; color: inherit;
+          border: 1px solid #3a3d42; border-radius: 6px; background: transparent; cursor: pointer; }
+  .show { position: absolute; top: 10px; display: none; font: inherit; padding: 8px 12px; border: 1px solid #26282c;
+          border-radius: 8px; background: rgba(12,13,15,.9); color: inherit; cursor: pointer; }
   #showPanel { left: 10px; } #showZones2 { right: 54px; }
   @media (max-width: 900px) { #panel, #zones { width: min(300px, calc(100% - 80px)); } }
   #readout { bottom: 30px; left: 50%; transform: translateX(-50%); padding: 5px 10px; font-size: 12px;
              white-space: nowrap; display: none; }
-  #banner { background: #fff4d6; border: 1px solid #e5c25a; border-radius: 6px; padding: 8px; margin-bottom: 10px; }
+  #banner { background: #2a2312; border: 1px solid #6e5a22; border-radius: 6px; padding: 8px; margin-bottom: 10px; color: #f1e6c8; }
+  #banner a { color: #ffd98a; }
   h1 { font-size: 16px; margin: 0 0 6px; }
   h2 { font-size: 13px; margin: 10px 0 4px; }
-  .swatch { display: inline-block; width: 14px; height: 14px; border: 1px solid #999; vertical-align: -2px; margin-right: 6px; }
-  .meta { color: #444; font-size: 12px; }
+  .swatch { display: inline-block; width: 14px; height: 14px; border: 1px solid #555; vertical-align: -2px; margin-right: 6px; border-radius: 3px; }
+  .meta { color: #a3a6aa; font-size: 12px; }
   ul { padding-left: 18px; margin: 4px 0; }
   label { display: block; margin: 3px 0; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .row label { display: inline-flex; gap: 4px; align-items: center; margin: 2px 0; }
-  #error { color: #a00; }
+  #error { color: #ff8a8a; }
   #home { display: block; margin-bottom: 6px; font-size: 13px; } #home[hidden] { display: none; }
-  select { font: inherit; }
+  select { font: inherit; background: #1b1d20; color: inherit; border: 1px solid #3a3d42; border-radius: 5px; padding: 2px 4px; }
+  input { accent-color: #ff7a00; }
   #zonelist { list-style: none; padding: 0; margin: 6px 0 0; }
-  #zonelist li { padding: 6px 8px; border-radius: 6px; cursor: pointer; border: 1px solid #eee; margin-bottom: 4px; }
-  #zonelist li:hover, #zonelist li.active { background: #fdeaea; border-color: #e7a3a3; }
+  #zonelist li { padding: 6px 8px; border-radius: 6px; cursor: pointer; border: 1px solid #26282c; margin-bottom: 4px; }
+  #zonelist li:hover, #zonelist li.active { background: #2a1a12; border-color: #ff7a00; }
   #zonelist .z-title { font-weight: 600; }
-  .maplibregl-popup-content { font-size: 13px; max-width: 290px; }
-  .pill { display: inline-block; padding: 1px 7px; border-radius: 10px; color: #fff; font-weight: 600; font-size: 12px; }
+  .maplibregl-popup-content { font-size: 13px; max-width: 290px; background: rgba(12,13,15,.95); color: #e8e8e4;
+                              border: 1px solid #2c2f33; }
+  .maplibregl-popup-tip { border-top-color: rgba(12,13,15,.95) !important; border-bottom-color: rgba(12,13,15,.95) !important; }
+  .maplibregl-popup-close-button { color: #ccc; }
+  .maplibregl-ctrl-group { background: #1b1d20; } .maplibregl-ctrl-group button + button { border-top-color: #333; }
+  .maplibregl-ctrl-icon { filter: invert(1); }
+  .maplibregl-ctrl-attrib { background: rgba(0,0,0,.6) !important; color: #aaa; } .maplibregl-ctrl-attrib a { color: #ccc; }
+  .maplibregl-ctrl-scale { background: rgba(0,0,0,.5); color: #ddd; border-color: #ddd; }
+  .pill { display: inline-block; padding: 1px 7px; border-radius: 10px; color: #111; font-weight: 700; font-size: 12px; }
   table.kv { border-collapse: collapse; margin-top: 4px; }
   table.kv td { padding: 1px 6px 1px 0; vertical-align: top; }
-  table.kv td:first-child { color: #555; }
+  table.kv td:first-child { color: #a3a6aa; }
 </style>
 </head>
 <body>
@@ -63,16 +73,16 @@
   <select id="region" hidden aria-label="Region"></select>
   <h2>Layer</h2>
   <div id="layers"></div>
-  <label>Opacity <input id="opacity" type="range" min="0.2" max="1" step="0.05" value="0.85"></label>
+  <label>Opacity <input id="opacity" type="range" min="0.2" max="1" step="0.05" value="0.8"></label>
   <h2>View</h2>
   <div class="row">
     <label><input id="threeD" type="checkbox"> 3D terrain</label>
-    <label><input id="showZones" type="checkbox" checked> Outline complex/extreme zones</label>
+    <label><input id="showZones" type="checkbox" checked> Outline complex/extreme faces (white)</label>
   </div>
   <label id="exagRow">Height exaggeration <input id="exag" type="range" min="1" max="2" step="0.1" value="1.3">
     <span id="exagVal">1.3×</span></label>
   <label>Base map <select id="basemap">
-    <option value="none">None (terrain shading only)</option>
+    <option value="none">Natural terrain (default)</option>
     <option value="osm">OpenStreetMap</option>
     <option value="topo">OpenTopoMap (contours)</option>
   </select></label>
@@ -105,15 +115,15 @@ const params = new URLSearchParams(location.search);
 let base, baseUrl;
 const REQUIRED = ["id", "title", "tiles", "source", "resolution_m", "date", "limitations", "legend", "colors"];
 const ATES = [
-  { name: "Non-avalanche", color: "#7a7a7a",
+  { name: "Non-avalanche", color: "#8a8a8a",
     text: "Mostly low-angle terrain with no avalanche start zones or runout from above in this model." },
-  { name: "Simple", color: "#46aa46",
+  { name: "Simple", color: "#2878eb",
     text: "Low-angle or mostly forested terrain. Openings may include runout zones of infrequent avalanches." },
-  { name: "Challenging", color: "#286edc",
+  { name: "Challenging", color: "#ffd400",
     text: "Well-defined avalanche paths, start zones or terrain traps. Careful route-finding can reduce exposure." },
-  { name: "Complex", color: "#141414",
+  { name: "Complex", color: "#ff7a00",
     text: "Multiple overlapping paths or large expanses of steep open terrain, with start zones and traps. Few options to reduce exposure." },
-  { name: "Extreme", color: "#c82878",
+  { name: "Extreme", color: "#de121e",
     text: "Very steep faces with cliffs, couloirs or sustained overhead hazard. No options to reduce exposure." },
 ];
 const FOREST = ["open", "sparse forest", "mixed forest", "dense forest"];
@@ -288,11 +298,11 @@ chooseBase().then(b => {
     style: {
       version: 8,
       sources: { basemap: { type: "raster", tileSize: 256, ...BASEMAPS.osm } },
-      layers: [{ id: "background", type: "background", paint: { "background-color": "#e9e6df" } },
-               { id: "basemap", type: "raster", source: "basemap",
-                 layout: { visibility: manifest.bundled ? "none" : "visible" } }],
-      sky: { "sky-color": "#bcd7ef", "horizon-color": "#eef3f8", "fog-color": "#eef3f8",
-             "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.75 },
+      layers: [{ id: "background", type: "background", paint: { "background-color": "#000" } },
+               { id: "basemap", type: "raster", source: "basemap", layout: { visibility: "none" } }],
+      // night sky: distant terrain fades into black instead of ending at a visible edge
+      sky: { "sky-color": "#000000", "horizon-color": "#0a0c10", "fog-color": "#000000",
+             "sky-horizon-blend": 0.4, "horizon-fog-blend": 0.8, "fog-ground-blend": 0.35 },
     },
     bounds: [[w, s], [e, n]],
     maxBounds: [[w - padX, s - padY], [e + padX, n + padY]],
@@ -315,22 +325,28 @@ chooseBase().then(b => {
     document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
     if (explore.terrain) {
       const dem = { type: "raster-dem", tiles: [tileTemplate("terrain", explore.terrain.tiles)], tileSize: 256,
-                    encoding: explore.terrain.encoding, minzoom: manifest.minzoom, maxzoom: explore.terrain.maxzoom };
+                    encoding: explore.terrain.encoding, minzoom: explore.terrain.minzoom ?? manifest.minzoom, maxzoom: explore.terrain.maxzoom };
       map.addSource("dem", dem);
       map.addSource("dem-shade", { ...dem });
-      // Elevation tint: the only ground colour when there is no base map (hosted prototype).
+      // Natural ground colour by elevation (forest, rock, snow), stretched to this region's own range.
+      const st = (explore.relief && explore.relief.length === 5) ? explore.relief : [1500, 2200, 2800, 3300, 3900];
       map.addLayer({ id: "relief", type: "color-relief", source: "dem-shade",
-                     layout: { visibility: manifest.bundled ? "visible" : "none" },
-                     paint: { "color-relief-opacity": 0.9, "color-relief-color": ["interpolate", ["linear"], ["elevation"],
-                       0, "#9fbf8a", 1500, "#b9c99a", 2300, "#d8d2b0", 3000, "#cdbfa6", 3600, "#e6e1da", 4200, "#ffffff"] } });
+                     paint: { "color-relief-opacity": 1, "color-relief-color": ["interpolate", ["linear"], ["elevation"],
+                       st[0], "#1c2a1a", st[1], "#33402b", st[2], "#5e5a4c", st[3], "#8f8a80", st[4], "#ecebe6"] } });
+      // Several light directions bring out ridges, gullies and couloirs on every aspect.
       map.addLayer({ id: "hillshade", type: "hillshade", source: "dem-shade",
-                     paint: { "hillshade-exaggeration": 0.45, "hillshade-shadow-color": "#3d3d3d" } });
+                     paint: { "hillshade-method": "multidirectional",
+                              "hillshade-illumination-direction": [270, 315, 0, 45],
+                              "hillshade-illumination-altitude": [30, 35, 30, 35],
+                              "hillshade-highlight-color": ["rgba(255,255,255,0.2)", "rgba(255,255,255,0.25)", "rgba(255,255,255,0.13)", "rgba(255,255,255,0.13)"],
+                              "hillshade-shadow-color": ["rgba(0,0,0,0.6)", "rgba(0,0,0,0.67)", "rgba(0,0,0,0.4)", "rgba(0,0,0,0.4)"],
+                              "hillshade-exaggeration": 0.9 } });
     }
     // Region edge: beyond it there is base map and terrain only, no avalanche layers.
     map.addSource("region", { type: "geojson", data: { type: "Feature", properties: {},
       geometry: { type: "LineString", coordinates: [[w, s], [e, s], [e, n], [w, n], [w, s]] } } });
     map.addLayer({ id: "region-edge", type: "line", source: "region",
-                   paint: { "line-color": "#333", "line-width": 1.5, "line-dasharray": [3, 2], "line-opacity": 0.8 } });
+                   paint: { "line-color": "#d8d8d8", "line-width": 1.2, "line-dasharray": [3, 2], "line-opacity": 0.6 } });
     const box = document.getElementById("layers");
     // ATES first: it is the layer the zone list is built from
     shown.sort((a, b) => (a.id === "ates" ? -1 : b.id === "ates" ? 1 : 0));
@@ -339,7 +355,7 @@ chooseBase().then(b => {
                             tileSize: 256, minzoom: manifest.minzoom, maxzoom: manifest.maxzoom,
                             bounds: [w, s, e, n] });
       map.addLayer({ id: l.id, type: "raster", source: l.id,
-                     paint: { "raster-resampling": "nearest", "raster-opacity": 0.85 },
+                     paint: { "raster-resampling": "linear", "raster-opacity": 0.8 },
                      layout: { visibility: i === 0 ? "visible" : "none" } });
       const lab = document.createElement("label");
       lab.innerHTML = `<input type="radio" name="layer" ${i === 0 ? "checked" : ""}> ${esc(l.title)}`;
@@ -350,6 +366,8 @@ chooseBase().then(b => {
       box.appendChild(lab);
     });
     if (shown.length) renderDetails(shown[0], manifest);
+    // Shade on top of the colour overlay, so ridges, gullies and couloirs stay readable through it.
+    if (map.getLayer("hillshade")) map.moveLayer("hillshade");
     document.getElementById("opacity").addEventListener("input", ev =>
       shown.forEach(l => map.setPaintProperty(l.id, "raster-opacity", +ev.target.value)));
 
@@ -359,7 +377,7 @@ chooseBase().then(b => {
   });
 
   const bm = document.getElementById("basemap");
-  bm.value = manifest.bundled ? "none" : "osm";
+  bm.value = "none";
   bm.addEventListener("change", ev => {
     const v = ev.target.value;
     map.setLayoutProperty("basemap", "visibility", v === "none" ? "none" : "visible");
@@ -393,14 +411,15 @@ function loadZones(meta) {
     zonesData = data;
     map.addSource("zones", { type: "geojson", data, promoteId: "id" });
     map.addLayer({ id: "zones-fill", type: "fill", source: "zones",
-                   paint: { "fill-color": "#e0242b",
+                   paint: { "fill-color": "#ffffff",
                             "fill-opacity": ["case", ["boolean", ["feature-state", "active"], false], 0.35,
-                                             ["boolean", ["feature-state", "hover"], false], 0.25, 0.08] } });
+                                             ["boolean", ["feature-state", "hover"], false], 0.18, 0] } });
     map.addLayer({ id: "zones-line", type: "line", source: "zones",
-                   paint: { "line-color": "#e0242b",
-                            "line-width": ["case", ["boolean", ["feature-state", "active"], false], 3,
-                                           ["boolean", ["feature-state", "hover"], false], 2.5, 1.2],
-                            "line-opacity": 0.9 } });
+                   paint: { "line-color": "#ffffff",
+                            "line-width": ["case", ["boolean", ["feature-state", "active"], false], 2.5,
+                                           ["boolean", ["feature-state", "hover"], false], 2, 0.8],
+                            "line-opacity": ["case", ["boolean", ["feature-state", "active"], false], 1,
+                                             ["boolean", ["feature-state", "hover"], false], 0.95, 0.55] } });
     // a narrow window starts with the list folded, so the map has room
     if (innerWidth < 1100) document.getElementById("showZones2").style.display = "block";
     else document.getElementById("zones").style.display = "block";
