@@ -1,0 +1,18 @@
+# Whistler, British Columbia: Whistler and Blackcomb mountains, the Spearhead Range and the
+# Fitzsimmons valley. Avalanche Canada "Sea to Sky" forecast region. Added 2026-12-19.
+name = "whistler"
+title = "Whistler and the Spearhead, BC"
+# west, south, east, north in degrees (WGS84)
+bbox = [-123.05, 50.02, -122.82, 50.15]
+crs = "EPSG:32610"          # WGS 84 / UTM zone 10N
+resolution_m = 10.0         # analysis grid; the elevation source is 30 m (see limitations)
+dem = "mrdem_30"
+canopy = "meta_chm_2024"
+limitations = [
+    "Inside the ski area boundary, terrain is avalanche-controlled by ski patrol while the resort is open. This layer ignores that: it rates the terrain as if it were uncontrolled, which is what it is outside the boundary and when the resort is closed.",
+    "Glaciers are not mapped: crevasses and icefalls on the Spearhead and Fitzsimmons glaciers are not shown.",
+]
+
+[forecast]
+name = "Avalanche Canada, Sea to Sky"
+url = "https://avalanche.ca/map"

@@ -61,3 +61,31 @@ Options for milestone 4:
    canopy data is missing, and elevation is 5 m unless the state lidar's license allows use.
 
 **Stop: waiting for Reyen's region choice and validation approach.**
+
+## Ski-resort regions (added 2026-12-19)
+
+The owner asked for regions around major ski resorts in addition to the backcountry pick. Each builds
+slope-angle and exposure tiles with the same model and parameters (`pipeline/params/ates_v1.json`).
+Configs: `pipeline/regions/{vail,whistler,zermatt}.toml`.
+
+| | Vail, CO | Whistler, BC | Zermatt, CH |
+|---|---|---|---|
+| Area | Vail Mountain, East Vail, Vail Pass, Gore Range foothills | Whistler, Blackcomb, Spearhead Range, Fitzsimmons valley | Matterhorn ski paradise, Gornergrat, Rothorn, glaciers below Monte Rosa |
+| Grid | UTM 13N, 10 m | UTM 10N, 10 m | LV95 (EPSG:2056), 10 m |
+| Elevation | USGS 3DEP 1/3" (~10 m), same as the Wasatch | NRCan MRDEM-30 (**30 m**, interpolated to 10 m) | swisstopo swissALTI3D 2 m, averaged to 10 m (best of the four) |
+| Forest | Meta/WRI canopy height | same | same |
+| Forecast (link only) | CAIC | Avalanche Canada, Sea to Sky | SLF avalanche bulletin |
+
+Gaps, per region:
+
+- **All three:** inside ski-area boundaries, terrain is avalanche-controlled while the resort is open; the
+  layer rates terrain as uncontrolled, and each region's limitations say so. Forecasts are links only;
+  no forecast content is ingested (that is milestone 5, and CAIC/SLF terms are not yet checked;
+  Avalanche Canada forbids reproduction).
+- **Whistler:** the only complete open DEM found is 30 m. NRCan's 2 m HRDEM covers ~11% of the box (valley
+  floor). LidarBC may have alpine lidar, but no scriptable tile index was found; that is the next step for
+  sharper slopes. Whether an openly licensed expert ATES map covers Whistler (useful for validation) is
+  not yet checked.
+- **Zermatt:** swissALTI3D stops at the Swiss border, so the Italian side of the ridge (Cervinia) is no
+  data. Glaciers (crevasses, seracs) are not modelled.
+- **Vail:** same data quality as the Central Wasatch.

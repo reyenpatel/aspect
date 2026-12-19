@@ -1,0 +1,21 @@
+# Zermatt, Switzerland: the Matterhorn ski paradise (Schwarzsee, Trockener Steg, Klein Matterhorn),
+# Gornergrat and Rothorn, and the glaciers below Monte Rosa. SLF bulletin region "Zermatt".
+# Added 2026-12-19. swissALTI3D covers Switzerland only: the Italian side of the border ridge
+# (Cervinia, Valtournenche) is "no data".
+name = "zermatt"
+title = "Zermatt, Switzerland"
+# west, south, east, north in degrees (WGS84)
+bbox = [7.62, 45.93, 7.88, 46.06]
+crs = "EPSG:2056"           # CH1903+ / LV95, swissALTI3D's own grid: no reprojection of the DEM
+resolution_m = 10.0         # swissALTI3D 2 m averaged over 5x5 cells
+dem = "swissalti3d_2m"
+canopy = "meta_chm_2024"
+limitations = [
+    "Inside the ski area boundary, terrain is avalanche-controlled by ski patrol while the resort is open. This layer ignores that: it rates the terrain as if it were uncontrolled, which is what it is outside the boundary and when the resort is closed.",
+    "Glaciers are not mapped: crevasses, seracs and icefall hazard on the Gorner, Theodul and Findel glaciers are not shown.",
+    "Elevation covers Switzerland only. South of the border ridge (Italy) is shown as no data.",
+]
+
+[forecast]
+name = "WSL Institute for Snow and Avalanche Research SLF, avalanche bulletin"
+url = "https://www.slf.ch/en/avalanche-bulletin-and-snow-situation/"
