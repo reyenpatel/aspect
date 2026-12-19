@@ -1,0 +1,17 @@
+# Vail, Colorado: Vail Mountain, the East Vail chutes, Vail Pass and the Gore Range foothills
+# north of I-70. CAIC "Vail & Summit County" forecast zone. Added 2026-12-19 at the owner's request.
+name = "vail"
+title = "Vail and Vail Pass, CO"
+# west, south, east, north in degrees (WGS84)
+bbox = [-106.45, 39.50, -106.13, 39.68]
+crs = "EPSG:32613"          # WGS 84 / UTM zone 13N
+resolution_m = 10.0         # matches USGS 3DEP 1/3 arc-second (~10 m)
+dem = "3dep_13"
+canopy = "meta_chm_2024"
+limitations = [
+    "Inside the ski area boundary, terrain is avalanche-controlled by ski patrol while the resort is open. This layer ignores that: it rates the terrain as if it were uncontrolled, which is what it is outside the boundary and when the resort is closed.",
+]
+
+[forecast]
+name = "Colorado Avalanche Information Center (CAIC)"
+url = "https://avalanche.state.co.us/"

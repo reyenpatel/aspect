@@ -20,6 +20,7 @@
   ul { padding-left: 18px; margin: 4px 0; }
   label { display: block; margin: 3px 0; }
   #error { color: #a00; }
+  #region { margin: 0 0 6px; font: inherit; }
 </style>
 </head>
 <body>
@@ -28,11 +29,12 @@
   <div id="banner">
     <strong>Planning aid only.</strong> These layers describe terrain, not today's avalanche conditions.
     Check the official avalanche forecast before every trip:
-    <a href="https://utahavalanchecenter.org/forecast/salt-lake" target="_blank" rel="noopener">Utah Avalanche Center, Salt Lake</a>.
+    <span id="forecast">the avalanche center for this area</span>.
     This tool is not a substitute for avalanche training, a partner, rescue gear or professional judgment.
     <a href="https://avalanche.org/avalanche-education/" target="_blank" rel="noopener">Find a course</a>.
   </div>
   <h1 id="title">Aspect terrain viewer</h1>
+  <select id="region" hidden aria-label="Region"></select>
   <div id="layers"></div>
   <div id="details"></div>
   <p id="error"></p>
@@ -70,6 +72,12 @@ fetch(`${base}/manifest.json`).then(r => {
   return r.json();
 }).then(manifest => {
   document.getElementById("title").textContent = manifest.title;
+  if (manifest.forecast && manifest.forecast.url) {
+    const a = document.createElement("a");
+    a.href = manifest.forecast.url; a.target = "_blank"; a.rel = "noopener";
+    a.textContent = manifest.forecast.name || manifest.forecast.url;
+    document.getElementById("forecast").replaceChildren(a);
+  }
   const [w, s, e, n] = manifest.bbox;
   const map = new maplibregl.Map({
     container: "map",
@@ -107,6 +115,25 @@ fetch(`${base}/manifest.json`).then(r => {
     if (shown.length) renderDetails(shown[0], manifest);
   });
 }).catch(err => { document.getElementById("error").textContent = err.message; });
+
+// Region picker: tiles/index.json (written by the pipeline) lists every built region.
+const root = new URL("..", new URL(base.replace(/\/?$/, "/"), location.href));
+fetch(new URL("index.json", root)).then(r => r.ok ? r.json() : null).then(index => {
+  if (!index || index.regions.length < 2) return;
+  const sel = document.getElementById("region");
+  const current = base.replace(/\/$/, "").split("/").pop();
+  index.regions.forEach(r => {
+    const o = document.createElement("option");
+    o.value = r.name; o.textContent = r.title; o.selected = r.name === current;
+    sel.appendChild(o);
+  });
+  sel.hidden = false;
+  sel.addEventListener("change", () => {
+    const p = new URLSearchParams(location.search);
+    p.set("tiles", new URL(sel.value, root).pathname);
+    location.search = p.toString();
+  });
+}).catch(() => {});
 </script>
 </body>
 </html>

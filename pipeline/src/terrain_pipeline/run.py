@@ -27,8 +27,6 @@ from terrain_pipeline.grid import Grid
 LIMITATIONS_COMMON = [
     "Describes terrain only. It says nothing about today's avalanche danger: read the official "
     "forecast.",
-    "A 10 m elevation model smooths out small features: small gullies, cliff bands, creek beds and "
-    "rollovers can be missing.",
     "Grey cells are 'no data': the layer could not be computed there. Nothing is guessed.",
 ]
 
@@ -86,8 +84,9 @@ def fetch_inputs(region: sources.Region, out: Path, log: dict[str, Any]) -> tupl
     target = region.empty_grid()
     dem_path, can_path = out / "dem.tif", out / "canopy_cover.tif"
     lonlat = sources.grid_lonlat_bounds(target)
+    dem_src = sources.DEM_SOURCES[region.dem]
     log["inputs"] = {
-        "dem": {"source": "USGS 3DEP 1/3 arc-second", "files": sources.tiles_3dep_13(lonlat)},
+        "dem": {"source": dem_src.title, "key": region.dem, "files": dem_src.files(lonlat)},
         "canopy": {
             "source": "Meta & WRI High Resolution Canopy Height Maps (2024), cover = share of 1 "
             "m cells "
@@ -100,7 +99,7 @@ def fetch_inputs(region: sources.Region, out: Path, log: dict[str, Any]) -> tupl
     }
     if not dem_path.exists():
         t = time.perf_counter()
-        grid.write(dem_path, sources.fetch_dem_3dep(target))
+        grid.write(dem_path, dem_src.fetch(target))
         log["timings_s"]["fetch_dem"] = round(time.perf_counter() - t, 1)
     if not can_path.exists():
         t = time.perf_counter()
@@ -118,6 +117,9 @@ def run(
     region_path: Path, params: model.ModelParams, zooms: range, data_root: Path, tile_root: Path
 ) -> dict[str, Any]:
     region = sources.Region.load(region_path)
+    if region.dem not in sources.DEM_SOURCES:
+        raise ValueError(f"unknown dem {region.dem!r}; known: {sorted(sources.DEM_SOURCES)}")
+    dem_src = sources.DEM_SOURCES[region.dem]
     out = data_root / region.name
     tdir = tile_root / region.name
     out.mkdir(parents=True, exist_ok=True)
@@ -172,19 +174,44 @@ def run(
     log["finished_at"] = datetime.now(UTC).isoformat(timespec="seconds")
 
     date = log["finished_at"][:10]
-    manifest = {
+    manifest = build_manifest(region, dem_src, zooms, date, log["git_commit"])
+    tdir.mkdir(parents=True, exist_ok=True)
+    (tdir / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
+    (out / "run.json").write_text(json.dumps(log, indent=2))
+    update_index(tile_root, region)
+    return log
+
+
+def dem_limitation(dem_src: sources.DemSource, resolution_m: float) -> str:
+    if dem_src.native_res_m > resolution_m:
+        return (
+            f"The elevation data is {dem_src.native_res_m:g} m, coarser than the "
+            f"{resolution_m:g} m map cells, so it is interpolated: small gullies, cliff bands, "
+            "creek beds and rollovers are missing and slope angles are smoothed."
+        )
+    return (
+        f"A {resolution_m:g} m elevation grid smooths out small features: small gullies, cliff "
+        "bands, creek beds and rollovers can be missing."
+    )
+
+
+def build_manifest(
+    region: sources.Region, dem_src: sources.DemSource, zooms: range, date: str, commit: str
+) -> dict[str, Any]:
+    manifest: dict[str, Any] = {
         "region": region.name,
         "title": region.title,
         "bbox": region.bbox,
         "minzoom": zooms.start,
         "maxzoom": zooms.stop - 1,
         "generated": date,
-        "git_commit": log["git_commit"],
-        "attribution": "Elevation: USGS 3DEP. Forest: Meta and World Resources Institute (WRI), "
-        "High "
-        "Resolution Canopy Height Maps, CC BY 4.0 (imagery © 2016 Maxar).",
+        "git_commit": commit,
+        "attribution": f"{dem_src.attribution} Forest: Meta and World Resources Institute (WRI), "
+        "High Resolution Canopy Height Maps, CC BY 4.0 (imagery © 2016 Maxar).",
+        "forecast": {"name": region.forecast_name, "url": region.forecast_url},
         "layers": [],
     }
+    common = [*LIMITATIONS_COMMON, dem_limitation(dem_src, region.resolution_m)]
     for name, meta in LAYERS.items():
         manifest["layers"].append(
             {
@@ -193,17 +220,23 @@ def run(
                 **meta,
                 "colors": (render.SLOPE_COLORS if name == "slope" else render.ATES_COLORS).tolist(),
                 "nodata_color": render.NODATA_COLOR.tolist(),
-                "source": "USGS 3DEP 1/3 arc-second DEM"
-                + (" + Meta/WRI canopy height" if name == "ates" else ""),
+                "source": dem_src.title + (" + Meta/WRI canopy height" if name == "ates" else ""),
                 "resolution_m": region.resolution_m,
                 "date": date,
-                "limitations": LIMITATIONS_COMMON + meta["limitations"],
+                "limitations": common + list(region.limitations) + meta["limitations"],
             }
         )
-    tdir.mkdir(parents=True, exist_ok=True)
-    (tdir / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
-    (out / "run.json").write_text(json.dumps(log, indent=2))
-    return log
+    return manifest
+
+
+def update_index(tile_root: Path, region: sources.Region) -> None:
+    """Keep ``tiles/index.json`` listing every built region, for the viewer's region picker."""
+    path = tile_root / "index.json"
+    regions = json.loads(path.read_text())["regions"] if path.exists() else []
+    regions = [r for r in regions if r["name"] != region.name]
+    regions.append({"name": region.name, "title": region.title})
+    regions.sort(key=lambda r: r["title"])
+    path.write_text(json.dumps({"regions": regions}, indent=2, ensure_ascii=False))
 
 
 def main() -> None:

@@ -30,8 +30,8 @@ reproducible from a config and records its input data versions.
 
 | Step | Module | Notes |
 |---|---|---|
-| Region grid | `sources.Region` | bbox in lon/lat, projected to UTM (EPSG:32612), snapped to 10 m |
-| Elevation | `sources.fetch_dem_3dep` | 3DEP 1/3" COG tiles read by HTTP range requests, bilinear onto the grid |
+| Region grid | `sources.Region` | bbox in lon/lat, projected to the region's CRS (UTM, or LV95 for Switzerland), snapped to 10 m |
+| Elevation | `sources.DEM_SOURCES` | chosen per region (`dem = ...`): `3dep_13` (US, 3DEP 1/3" COG tiles, bilinear), `mrdem_30` (Canada, NRCan MRDEM-30 COG, bilinear from 30 m), `swissalti3d_2m` (Switzerland, swissALTI3D 2 m tiles from swisstopo's STAC API, 5x5 block mean in LV95) |
 | Forest | `sources.fetch_canopy_cover_meta` | Meta/WRI 1 m canopy height → % cover (≥ 5 m), streamed in strips, block-averaged, area-averaged onto the grid |
 | Slope, aspect | `terrain` | Horn 3x3; aspect = downslope azimuth clockwise from north; flat = no aspect |
 | Curvature | `terrain.curvature` | Zevenbergen-Thorne; profile (+ concave), plan (+ convergent), total |
@@ -39,7 +39,7 @@ reproducible from a config and records its input data versions.
 | Tiling | `tiling` | Tiles with a halo; tests prove tiled output equals whole-array output |
 | Map tiles | `tiles`, `render` | XYZ PNG (EPSG:3857, 256 px), nearest resampling of class rasters; outside = transparent, in-area no data = grey |
 | Manifest | `run` | `tiles/<region>/manifest.json`: per layer source, resolution, date, method, limitations, legend; `data/regions/<region>/run.json`: input URLs, hashes, params, git commit, timings |
-| Viewer | `web/terrain-viewer/index.html` | MapLibre GL; refuses layers missing source/date/limitations (Safety 3); forecast link and education banner |
+| Viewer | `web/terrain-viewer/index.html` | MapLibre GL; refuses layers missing source/date/limitations (Safety 3); per-region forecast link (from the region config, via the manifest), education banner, region picker from `tiles/index.json` |
 
 Projections: analysis in UTM metres (slope needs equal x/y units); display in web mercator. Rasters are
 north-up; NaN means no data and propagates (a cell next to no data is itself no data).
