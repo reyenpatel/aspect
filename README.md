@@ -22,5 +22,17 @@ uv run python -m terrain_pipeline.run   # fetch data, build terrain + exposure l
 python -m http.server                   # open /web/terrain-viewer/?tiles=/tiles/central_wasatch
 ```
 
+### Launchable prototype
+
+After building one or more regions, package them with the viewer into one folder and open it:
+
+```bash
+uv run python tools/build_prototype.py --serve   # writes dist/prototype/, open http://localhost:8000/
+```
+
+`dist/prototype/` is self-contained (a few dozen files: tiles are packed per layer), so it can also be
+hosted on any static file host. Pick a region with `#vail`, `#zermatt`, ... after the address. With no
+internet base map available, the hosted copy shows terrain shading and an elevation tint instead.
+
 Docs: [Design](docs/DESIGN.md) · [Safety](docs/SAFETY.md) · [Data sources](docs/DATA_SOURCES.md) ·
 [Results](docs/RESULTS.md) · [Decisions](docs/decisions/)

@@ -18,6 +18,9 @@ Last updated 2026-12-19. Read this first, then SPEC.md, docs/REGIONS.md, docs/DA
   complex/extreme slope faces (ATES 3-4) with fly-to, and inspects any clicked spot. New pipeline
   products per region: `terrain/`, `inspect/`, `zones.geojson` (docs/DESIGN.md). Regions built before
   this change need a re-run to get them; the viewer falls back to 2D without them.
+- Launchable prototype (2026-12-19, owner request): `tools/build_prototype.py` packs built regions and the
+  viewer into `dist/prototype/` (README). A hosted copy with all four regions exists as a private Claude
+  artifact.
 - Next: milestone 5 (conditions hub).
 
 ## Owner decisions (override SPEC.md where they conflict)
