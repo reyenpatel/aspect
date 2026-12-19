@@ -14,6 +14,10 @@ Last updated 2026-12-19. Read this first, then SPEC.md, docs/REGIONS.md, docs/DA
 - Ski-resort regions (2026-12-19, owner request): Vail, Whistler and Zermatt build tiles alongside the
   Central Wasatch; the viewer has a region picker and a per-region forecast link. Data and gaps per
   region in docs/REGIONS.md ("Ski-resort regions").
+- 3D explorer (2026-12-19, owner request): the viewer shows the terrain in 3D, outlines and lists
+  complex/extreme slope faces (ATES 3-4) with fly-to, and inspects any clicked spot. New pipeline
+  products per region: `terrain/`, `inspect/`, `zones.geojson` (docs/DESIGN.md). Regions built before
+  this change need a re-run to get them; the viewer falls back to 2D without them.
 - Next: milestone 5 (conditions hub).
 
 ## Owner decisions (override SPEC.md where they conflict)
