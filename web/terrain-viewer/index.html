@@ -9,9 +9,12 @@
 <style>
   html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, sans-serif; }
   #map { position: absolute; inset: 0; }
-  #panel { position: absolute; top: 10px; left: 10px; width: 330px; max-height: calc(100% - 40px);
-           overflow: auto; background: #fff; border-radius: 8px; padding: 12px 14px;
-           box-shadow: 0 1px 6px rgba(0,0,0,.25); }
+  .card { position: absolute; background: #fff; border-radius: 8px; padding: 12px 14px;
+          box-shadow: 0 1px 6px rgba(0,0,0,.25); overflow: auto; }
+  #panel { top: 10px; left: 10px; width: 330px; max-height: calc(100% - 44px); }
+  #zones { top: 10px; right: 54px; width: 300px; max-height: calc(100% - 44px); display: none; }
+  #readout { bottom: 30px; left: 50%; transform: translateX(-50%); padding: 5px 10px; font-size: 12px;
+             white-space: nowrap; display: none; }
   #banner { background: #fff4d6; border: 1px solid #e5c25a; border-radius: 6px; padding: 8px; margin-bottom: 10px; }
   h1 { font-size: 16px; margin: 0 0 6px; }
   h2 { font-size: 13px; margin: 10px 0 4px; }
@@ -19,13 +22,24 @@
   .meta { color: #444; font-size: 12px; }
   ul { padding-left: 18px; margin: 4px 0; }
   label { display: block; margin: 3px 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row label { display: inline-flex; gap: 4px; align-items: center; margin: 2px 0; }
   #error { color: #a00; }
-  #region { margin: 0 0 6px; font: inherit; }
+  select { font: inherit; }
+  #zonelist { list-style: none; padding: 0; margin: 6px 0 0; }
+  #zonelist li { padding: 6px 8px; border-radius: 6px; cursor: pointer; border: 1px solid #eee; margin-bottom: 4px; }
+  #zonelist li:hover, #zonelist li.active { background: #fdeaea; border-color: #e7a3a3; }
+  #zonelist .z-title { font-weight: 600; }
+  .maplibregl-popup-content { font-size: 13px; max-width: 290px; }
+  .pill { display: inline-block; padding: 1px 7px; border-radius: 10px; color: #fff; font-weight: 600; font-size: 12px; }
+  table.kv { border-collapse: collapse; margin-top: 4px; }
+  table.kv td { padding: 1px 6px 1px 0; vertical-align: top; }
+  table.kv td:first-child { color: #555; }
 </style>
 </head>
 <body>
 <div id="map"></div>
-<div id="panel">
+<div id="panel" class="card">
   <div id="banner">
     <strong>Planning aid only.</strong> These layers describe terrain, not today's avalanche conditions.
     Check the official avalanche forecast before every trip:
@@ -35,42 +49,141 @@
   </div>
   <h1 id="title">Aspect terrain viewer</h1>
   <select id="region" hidden aria-label="Region"></select>
+  <h2>Layer</h2>
   <div id="layers"></div>
+  <label>Opacity <input id="opacity" type="range" min="0.2" max="1" step="0.05" value="0.85"></label>
+  <h2>View</h2>
+  <div class="row">
+    <label><input id="threeD" type="checkbox"> 3D terrain</label>
+    <label><input id="showZones" type="checkbox" checked> Outline complex/extreme zones</label>
+  </div>
+  <label id="exagRow">Height exaggeration <input id="exag" type="range" min="1" max="2" step="0.1" value="1.3">
+    <span id="exagVal">1.3×</span></label>
+  <label>Base map <select id="basemap">
+    <option value="osm">OpenStreetMap</option>
+    <option value="topo">OpenTopoMap (contours)</option>
+  </select></label>
+  <p class="meta">Click anywhere on the map to inspect a spot. Drag with right mouse or Ctrl to tilt and rotate.</p>
   <div id="details"></div>
   <p id="error"></p>
 </div>
+<div id="zones" class="card">
+  <h1>Complex &amp; extreme terrain</h1>
+  <p class="meta" id="zonesIntro"></p>
+  <div class="row">
+    <label>Sort <select id="zoneSort">
+      <option value="area_ha">Largest</option>
+      <option value="slope_max_deg">Steepest</option>
+      <option value="elev_max_m">Highest</option>
+      <option value="extreme_share">Most extreme terrain</option>
+    </select></label>
+  </div>
+  <div class="row" id="aspectFilter"></div>
+  <ol id="zonelist"></ol>
+  <div id="zonesMeta" class="meta"></div>
+</div>
+<div id="readout" class="card"></div>
 <script>
 // Usage: serve the repo root (python -m http.server) and open
 //   /web/terrain-viewer/?tiles=/tiles/central_wasatch
 const params = new URLSearchParams(location.search);
 const base = params.get("tiles") || "/tiles/central_wasatch";
+const baseUrl = new URL(base.replace(/\/?$/, "/"), location.href);
 const REQUIRED = ["id", "title", "tiles", "source", "resolution_m", "date", "limitations", "legend", "colors"];
+const ATES = [
+  { name: "Non-avalanche", color: "#7a7a7a",
+    text: "Mostly low-angle terrain with no avalanche start zones or runout from above in this model." },
+  { name: "Simple", color: "#46aa46",
+    text: "Low-angle or mostly forested terrain. Openings may include runout zones of infrequent avalanches." },
+  { name: "Challenging", color: "#286edc",
+    text: "Well-defined avalanche paths, start zones or terrain traps. Careful route-finding can reduce exposure." },
+  { name: "Complex", color: "#141414",
+    text: "Multiple overlapping paths or large expanses of steep open terrain, with start zones and traps. Few options to reduce exposure." },
+  { name: "Extreme", color: "#c82878",
+    text: "Very steep faces with cliffs, couloirs or sustained overhead hazard. No options to reduce exposure." },
+];
+const FOREST = ["open", "sparse forest", "mixed forest", "dense forest"];
+const BASEMAPS = {
+  osm: { tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], maxzoom: 19,
+         attribution: "© <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors" },
+  topo: { tiles: ["https://a.tile.opentopomap.org/{z}/{x}/{y}.png", "https://b.tile.opentopomap.org/{z}/{x}/{y}.png"],
+          maxzoom: 17,
+          attribution: "© <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors, SRTM · style © <a href='https://opentopomap.org'>OpenTopoMap</a> (CC-BY-SA)" },
+};
 
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
 function rgba(c) { return `rgba(${c[0]},${c[1]},${c[2]},${(c[3] / 255).toFixed(2)})`; }
+function compass(deg) { return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(((deg % 360) + 360) % 360 / 45) % 8]; }
 
 function validLayer(l) {
   // Safety principle 3: a layer without source, resolution, date and limitations is never shown.
   return REQUIRED.every(k => l[k] !== undefined && l[k] !== null && l[k] !== "") &&
          Array.isArray(l.limitations) && l.limitations.length > 0;
 }
+function validZones(z) {
+  return z && z.file && z.source && z.date && Array.isArray(z.limitations) && z.limitations.length > 0;
+}
 
 function renderDetails(layer, manifest) {
   const legend = layer.legend.map(([label, idx]) => {
     const c = idx === null ? [0, 0, 0, 0] : layer.colors[idx];
-    return `<div><span class="swatch" style="background:${rgba(c)}"></span>${label}</div>`;
+    return `<div><span class="swatch" style="background:${rgba(c)}"></span>${esc(label)}</div>`;
   }).join("") + `<div><span class="swatch" style="background:${rgba(layer.nodata_color)}"></span>no data</div>`;
   document.getElementById("details").innerHTML = `
-    <h2>${layer.title}</h2>${legend}
-    <p class="meta">Source: ${layer.source}<br>Resolution: ${layer.resolution_m} m · Generated: ${layer.date}<br>
-    Method: ${layer.method}</p>
-    <h2>Known limitations</h2><ul>${layer.limitations.map(t => `<li>${t}</li>`).join("")}</ul>
-    <p class="meta">${manifest.attribution}</p>`;
+    <h2>${esc(layer.title)}</h2>${legend}
+    <p class="meta">Source: ${esc(layer.source)}<br>Resolution: ${esc(layer.resolution_m)} m · Generated: ${esc(layer.date)}<br>
+    Method: ${esc(layer.method)}</p>
+    <h2>Known limitations</h2><ul>${layer.limitations.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
+    <p class="meta">${esc(manifest.attribution)}</p>`;
 }
 
-fetch(`${base}/manifest.json`).then(r => {
+// ---- pixel reading from value tiles (inspect + terrain), cached per tile ----
+const tileCache = new Map();
+function tileImage(url) {
+  if (!tileCache.has(url)) {
+    tileCache.set(url, fetch(url).then(r => r.ok ? r.blob() : null).then(async b => {
+      if (!b) return null;
+      // no premultiplication or colour conversion: the bytes are data, not colours
+      const bmp = await createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+      const cv = new OffscreenCanvas(bmp.width, bmp.height);
+      const ctx = cv.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(bmp, 0, 0);
+      return ctx.getImageData(0, 0, bmp.width, bmp.height);
+    }).catch(() => null));
+  }
+  return tileCache.get(url);
+}
+async function readPixel(template, z, lng, lat) {
+  const n = 2 ** z;
+  const fx = (lng + 180) / 360 * n;
+  const s = Math.sin(lat * Math.PI / 180);
+  const fy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
+  const x = Math.floor(fx), y = Math.floor(fy);
+  const img = await tileImage(new URL(template.replace("{z}", z).replace("{x}", x).replace("{y}", y), baseUrl).href);
+  if (!img) return null;
+  const px = Math.min(img.width - 1, Math.floor((fx - x) * img.width));
+  const py = Math.min(img.height - 1, Math.floor((fy - y) * img.height));
+  const i = (py * img.width + px) * 4;
+  return [img.data[i], img.data[i + 1], img.data[i + 2], img.data[i + 3]];
+}
+function unpack([r, g, b], binDeg) {
+  // Inverse of terrain_pipeline.explore.pack_inspect (see INSPECT_ENCODING in the manifest).
+  const ates = r & 7, slope = g & 127, asp = b & 31;
+  return {
+    ates: ates === 7 ? null : ates, release: !!(r & 8),
+    gully: !!(r & 16), cliff: !!(r & 32), transition: !!(r & 64),
+    slope: slope === 127 ? null : slope, reached: !!(g & 128),
+    aspect: asp === 31 ? null : asp * binDeg, forest: (b >> 5) & 3,
+  };
+}
+
+let map, manifest, zonesData = null, hoverId = null, activeId = null;
+
+fetch(new URL("manifest.json", baseUrl)).then(r => {
   if (!r.ok) throw new Error(`manifest not found at ${base}/manifest.json; run the pipeline first`);
   return r.json();
-}).then(manifest => {
+}).then(m => {
+  manifest = m;
   document.getElementById("title").textContent = manifest.title;
   if (manifest.forecast && manifest.forecast.url) {
     const a = document.createElement("a");
@@ -78,34 +191,61 @@ fetch(`${base}/manifest.json`).then(r => {
     a.textContent = manifest.forecast.name || manifest.forecast.url;
     document.getElementById("forecast").replaceChildren(a);
   }
+  const explore = manifest.explore || {};
   const [w, s, e, n] = manifest.bbox;
-  const map = new maplibregl.Map({
+  const padX = (e - w) * 0.6, padY = (n - s) * 0.6;
+  map = new maplibregl.Map({
     container: "map",
     style: {
       version: 8,
-      sources: { osm: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-                        tileSize: 256, maxzoom: 19,
-                        attribution: "© <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors" } },
-      layers: [{ id: "osm", type: "raster", source: "osm" }],
+      sources: { basemap: { type: "raster", tileSize: 256, ...BASEMAPS.osm } },
+      layers: [{ id: "basemap", type: "raster", source: "basemap" }],
+      sky: { "sky-color": "#bcd7ef", "horizon-color": "#eef3f8", "fog-color": "#eef3f8",
+             "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.75 },
     },
     bounds: [[w, s], [e, n]],
+    maxBounds: [[w - padX, s - padY], [e + padX, n + padY]],
+    maxPitch: 80,
+    attributionControl: false,
+    canvasContextAttributes: { preserveDrawingBuffer: true },
   });
-  map.addControl(new maplibregl.NavigationControl());
+  window.__map = map;
+  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
   map.addControl(new maplibregl.ScaleControl({ unit: "metric" }));
-  map.addControl(new maplibregl.AttributionControl({ customAttribution: manifest.attribution }));
+  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: manifest.attribution }));
   const shown = manifest.layers.filter(validLayer);
   const rejected = manifest.layers.length - shown.length;
   if (rejected) document.getElementById("error").textContent = `${rejected} layer(s) hidden: missing source, date or limitations.`;
+
   map.on("load", () => {
+    // start with the long attribution folded (the (i) button opens it)
+    document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+    const tileBase = baseUrl.href.replace(/\/$/, "");
+    if (explore.terrain) {
+      const dem = { type: "raster-dem", tiles: [`${tileBase}/${explore.terrain.tiles}`], tileSize: 256,
+                    encoding: explore.terrain.encoding, minzoom: manifest.minzoom, maxzoom: explore.terrain.maxzoom };
+      map.addSource("dem", dem);
+      map.addSource("dem-shade", { ...dem });
+      map.addLayer({ id: "hillshade", type: "hillshade", source: "dem-shade",
+                     paint: { "hillshade-exaggeration": 0.45, "hillshade-shadow-color": "#3d3d3d" } });
+    }
+    // Region edge: beyond it there is base map and terrain only, no avalanche layers.
+    map.addSource("region", { type: "geojson", data: { type: "Feature", properties: {},
+      geometry: { type: "LineString", coordinates: [[w, s], [e, s], [e, n], [w, n], [w, s]] } } });
+    map.addLayer({ id: "region-edge", type: "line", source: "region",
+                   paint: { "line-color": "#333", "line-width": 1.5, "line-dasharray": [3, 2], "line-opacity": 0.8 } });
     const box = document.getElementById("layers");
+    // ATES first: it is the layer the zone list is built from
+    shown.sort((a, b) => (a.id === "ates" ? -1 : b.id === "ates" ? 1 : 0));
     shown.forEach((l, i) => {
-      map.addSource(l.id, { type: "raster", tiles: [`${new URL(base, location.href).href}/${l.tiles}`],
+      map.addSource(l.id, { type: "raster", tiles: [`${tileBase}/${l.tiles}`],
                             tileSize: 256, minzoom: manifest.minzoom, maxzoom: manifest.maxzoom,
                             bounds: [w, s, e, n] });
-      map.addLayer({ id: l.id, type: "raster", source: l.id, paint: { "raster-resampling": "nearest" },
+      map.addLayer({ id: l.id, type: "raster", source: l.id,
+                     paint: { "raster-resampling": "nearest", "raster-opacity": 0.85 },
                      layout: { visibility: i === 0 ? "visible" : "none" } });
       const lab = document.createElement("label");
-      lab.innerHTML = `<input type="radio" name="layer" ${i === 0 ? "checked" : ""}> ${l.title}`;
+      lab.innerHTML = `<input type="radio" name="layer" ${i === 0 ? "checked" : ""}> ${esc(l.title)}`;
       lab.querySelector("input").addEventListener("change", () => {
         shown.forEach(o => map.setLayoutProperty(o.id, "visibility", o.id === l.id ? "visible" : "none"));
         renderDetails(l, manifest);
@@ -113,11 +253,201 @@ fetch(`${base}/manifest.json`).then(r => {
       box.appendChild(lab);
     });
     if (shown.length) renderDetails(shown[0], manifest);
+    document.getElementById("opacity").addEventListener("input", ev =>
+      shown.forEach(l => map.setPaintProperty(l.id, "raster-opacity", +ev.target.value)));
+
+    setup3D(!!explore.terrain);
+    if (validZones(explore.zones)) loadZones(explore.zones);
+    if (explore.inspect) setupInspect(explore.inspect, explore.terrain);
+  });
+
+  document.getElementById("basemap").addEventListener("change", ev => {
+    const src = map.getSource("basemap");
+    src.setTiles(BASEMAPS[ev.target.value].tiles);
   });
 }).catch(err => { document.getElementById("error").textContent = err.message; });
 
+function setup3D(available) {
+  const cb = document.getElementById("threeD"), exag = document.getElementById("exag");
+  if (!available) { cb.disabled = true; cb.parentElement.title = "Rebuild this region with the current pipeline for 3D"; document.getElementById("exagRow").hidden = true; return; }
+  const apply = () => {
+    document.getElementById("exagVal").textContent = `${(+exag.value).toFixed(1)}×`;
+    if (cb.checked) map.setTerrain({ source: "dem", exaggeration: +exag.value });
+    else map.setTerrain(null);
+  };
+  cb.addEventListener("change", () => {
+    apply();
+    map.easeTo(cb.checked ? { pitch: 62, bearing: map.getBearing() || -20, duration: 1200 } : { pitch: 0, bearing: 0, duration: 800 });
+  });
+  exag.addEventListener("input", apply);
+  cb.checked = params.get("view") !== "2d";
+  apply();
+  if (cb.checked) map.jumpTo({ pitch: 55, bearing: -20 });
+}
+
+// ---- complex/extreme zone list ----
+function loadZones(meta) {
+  fetch(new URL(meta.file, baseUrl)).then(r => r.ok ? r.json() : null).then(data => {
+    if (!data) return;
+    zonesData = data;
+    map.addSource("zones", { type: "geojson", data, promoteId: "id" });
+    map.addLayer({ id: "zones-fill", type: "fill", source: "zones",
+                   paint: { "fill-color": "#e0242b",
+                            "fill-opacity": ["case", ["boolean", ["feature-state", "active"], false], 0.35,
+                                             ["boolean", ["feature-state", "hover"], false], 0.25, 0.08] } });
+    map.addLayer({ id: "zones-line", type: "line", source: "zones",
+                   paint: { "line-color": "#e0242b",
+                            "line-width": ["case", ["boolean", ["feature-state", "active"], false], 3,
+                                           ["boolean", ["feature-state", "hover"], false], 2.5, 1.2],
+                            "line-opacity": 0.9 } });
+    document.getElementById("zones").style.display = "block";
+    document.getElementById("zonesIntro").textContent =
+      `${data.features.length} slope faces the automated map rates complex or extreme (ATES 3–4). Click one to fly there.`;
+    document.getElementById("zonesMeta").innerHTML =
+      `<h2>About this list</h2><p>${esc(meta.method)}</p><p>Source: ${esc(meta.source)} · Generated: ${esc(meta.date)}</p>` +
+      `<ul>${meta.limitations.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`;
+    const af = document.getElementById("aspectFilter");
+    af.innerHTML = "Facing: " + ["N", "NE", "E", "SE", "S", "SW", "W", "NW"].map(a =>
+      `<label><input type="checkbox" value="${a}" checked>${a}</label>`).join("");
+    af.addEventListener("change", renderZoneList);
+    document.getElementById("zoneSort").addEventListener("change", renderZoneList);
+    document.getElementById("showZones").addEventListener("change", ev => {
+      const v = ev.target.checked ? "visible" : "none";
+      map.setLayoutProperty("zones-fill", "visibility", v); map.setLayoutProperty("zones-line", "visibility", v);
+    });
+    renderZoneList();
+    map.on("mousemove", "zones-fill", ev => setHover(ev.features[0].id));
+    map.on("mouseleave", "zones-fill", () => setHover(null));
+  });
+}
+function setHover(id) {
+  if (hoverId !== null) map.setFeatureState({ source: "zones", id: hoverId }, { hover: false });
+  hoverId = id;
+  if (id !== null) map.setFeatureState({ source: "zones", id }, { hover: true });
+}
+function setActive(id) {
+  if (activeId !== null) map.setFeatureState({ source: "zones", id: activeId }, { active: false });
+  activeId = id;
+  if (id !== null) map.setFeatureState({ source: "zones", id }, { active: true });
+  document.querySelectorAll("#zonelist li").forEach(li => li.classList.toggle("active", +li.dataset.id === id));
+}
+function zoneTitle(p) { return `${p.aspect}-facing face, ${p.elev_min_m}–${p.elev_max_m} m`; }
+function zoneSummary(p) {
+  const traps = [p.gully_cells && "gullies", p.cliff_cells && "cliffs", p.transition_cells && "abrupt transitions"].filter(Boolean);
+  return `${p.area_ha} ha · slopes avg ${p.slope_mean_deg}°, max ${p.slope_max_deg}° · ` +
+         `${Math.round(p.release_share * 100)}% potential start zone` +
+         (p.extreme_share > 0 ? ` · ${Math.round(p.extreme_share * 100)}% extreme` : "") +
+         (traps.length ? ` · traps: ${traps.join(", ")}` : "");
+}
+function renderZoneList() {
+  const key = document.getElementById("zoneSort").value;
+  const allowed = new Set([...document.querySelectorAll("#aspectFilter input:checked")].map(i => i.value));
+  const feats = zonesData.features.filter(f => allowed.has(f.properties.aspect))
+    .sort((a, b) => (b.properties[key] ?? 0) - (a.properties[key] ?? 0)).slice(0, 60);
+  const ol = document.getElementById("zonelist");
+  ol.replaceChildren(...feats.map(f => {
+    const li = document.createElement("li");
+    li.dataset.id = f.id;
+    li.innerHTML = `<div class="z-title">${esc(zoneTitle(f.properties))}</div><div class="meta">${esc(zoneSummary(f.properties))}</div>`;
+    li.addEventListener("click", () => flyToZone(f));
+    li.addEventListener("mouseenter", () => setHover(f.id));
+    li.addEventListener("mouseleave", () => setHover(null));
+    return li;
+  }));
+}
+function flyToZone(f) {
+  const p = f.properties;
+  setActive(f.id);
+  const [w, s, e, n] = p.bbox;
+  map.once("moveend", () => showZonePopup(f, p.center));
+  if (!document.getElementById("threeD").checked || p.aspect_deg == null) {
+    map.fitBounds([[w, s], [e, n]], { padding: { top: 80, bottom: 80, left: 360, right: 360 }, maxZoom: 15, duration: 1800 });
+    return;
+  }
+  // Stand out from the face, in the direction it faces, above its top, and look back at it.
+  const ex = +document.getElementById("exag").value;
+  const [lng, lat] = p.center;
+  const mPerLng = 111320 * Math.cos(lat * Math.PI / 180), mPerLat = 110540;
+  const size = Math.hypot((e - w) * mPerLng, (n - s) * mPerLat);
+  const d = Math.max(1800, size * 1.5);
+  const dir = p.aspect_deg * Math.PI / 180;
+  const cam = new maplibregl.LngLat(lng + d * Math.sin(dir) / mPerLng, lat + d * Math.cos(dir) / mPerLat);
+  const targetAlt = (p.elev_min_m + p.elev_max_m) / 2 * ex;
+  const opts = map.calculateCameraOptionsFromTo(cam, p.elev_max_m * ex + d * 0.45, new maplibregl.LngLat(lng, lat), targetAlt);
+  map.flyTo({ ...opts, duration: 2200, essential: true });
+}
+function showZonePopup(f, lngLat) {
+  const p = f.properties;
+  new maplibregl.Popup({ maxWidth: "300px" }).setLngLat(lngLat).setHTML(
+    `<strong>${esc(zoneTitle(p))}</strong><p class="meta">${esc(zoneSummary(p))}</p>` +
+    `<p class="meta">Rated complex or extreme by the automated map. This is terrain exposure, not today's danger: check the forecast.</p>`).addTo(map);
+}
+
+// ---- click to inspect, hover readout ----
+function setupInspect(meta, terrain) {
+  const z = meta.zoom, bin = meta.aspect_bin_deg || 15;
+  const read = async (ll) => {
+    const [px, elev] = await Promise.all([
+      readPixel(meta.tiles, z, ll.lng, ll.lat),
+      terrain ? readPixel(terrain.tiles, terrain.maxzoom, ll.lng, ll.lat) : null,
+    ]);
+    const v = px ? unpack(px, bin) : null;
+    const m = elev ? Math.round(elev[0] * 256 + elev[1] + elev[2] / 256 - 32768) : null;
+    return { v, m };
+  };
+  const ro = document.getElementById("readout");
+  let pending = false, last = null;
+  map.on("mousemove", ev => {
+    last = ev.lngLat;
+    if (pending) return;
+    pending = true;
+    setTimeout(async () => {
+      pending = false;
+      const { v, m } = await read(last);
+      if (!v || v.ates === null) { ro.style.display = "none"; return; }
+      ro.style.display = "block";
+      ro.innerHTML = `<span class="pill" style="background:${ATES[v.ates].color}">${v.ates} ${ATES[v.ates].name}</span> ` +
+        `slope ${v.slope ?? "–"}° · ${v.aspect === null ? "flat" : compass(v.aspect) + "-facing"}` + (m !== null ? ` · ${m} m` : "");
+    }, 60);
+  });
+  map.getCanvas().addEventListener("mouseleave", () => { ro.style.display = "none"; });
+
+  map.on("click", async ev => {
+    const { v, m } = await read(ev.lngLat);
+    const zone = map.getLayer("zones-fill") ? map.queryRenderedFeatures(ev.point, { layers: ["zones-fill"] })[0] : null;
+    let html;
+    if (!v || v.ates === null) {
+      html = `<strong>No data here</strong><p class="meta">Outside the mapped region, or the layer could not be computed. Nothing is guessed.</p>`;
+    } else {
+      const a = ATES[v.ates];
+      const why = [];
+      if (v.slope !== null) why.push(`Slope ${v.slope}°${v.slope >= 30 ? " (steep enough to avalanche)" : ""}`);
+      if (v.release) why.push("Inside a modelled avalanche start zone");
+      if (v.reached) why.push("Modelled avalanches from above can run out here");
+      if (v.forest > 0) why.push(`Canopy: ${FOREST[v.forest]} (lowers the class)`);
+      if (v.cliff) why.push("Cliff band: being carried over it causes trauma");
+      if (v.gully) why.push("Gully: debris collects, deep burial possible");
+      if (v.transition) why.push("Abrupt transition: debris piles up");
+      html = `<span class="pill" style="background:${a.color}">ATES ${v.ates} · ${a.name}</span>
+        <p class="meta">${a.text}</p>
+        <table class="kv">
+          <tr><td>Elevation</td><td>${m !== null ? m + " m" : "–"}</td></tr>
+          <tr><td>Slope</td><td>${v.slope ?? "–"}°</td></tr>
+          <tr><td>Aspect</td><td>${v.aspect === null ? "flat" : `${compass(v.aspect)} (about ${v.aspect}°)`}</td></tr>
+        </table>
+        <h2>What drives this rating</h2><ul>${why.map(t => `<li>${esc(t)}</li>`).join("") || "<li>Low-angle terrain, no modelled runout</li>"}</ul>`;
+      if (zone) {
+        html += `<h2>Part of a complex/extreme face</h2><p class="meta">${esc(zoneTitle(zone.properties))}<br>${esc(zoneSummary(zone.properties))}</p>`;
+        setActive(zone.id);
+      }
+      html += `<p class="meta">Automated terrain rating, not today's danger. Check the forecast.</p>`;
+    }
+    new maplibregl.Popup({ maxWidth: "300px" }).setLngLat(ev.lngLat).setHTML(html).addTo(map);
+  });
+}
+
 // Region picker: tiles/index.json (written by the pipeline) lists every built region.
-const root = new URL("..", new URL(base.replace(/\/?$/, "/"), location.href));
+const root = new URL("..", baseUrl);
 fetch(new URL("index.json", root)).then(r => r.ok ? r.json() : null).then(index => {
   if (!index || index.regions.length < 2) return;
   const sel = document.getElementById("region");

@@ -39,7 +39,8 @@ reproducible from a config and records its input data versions.
 | Tiling | `tiling` | Tiles with a halo; tests prove tiled output equals whole-array output |
 | Map tiles | `tiles`, `render` | XYZ PNG (EPSG:3857, 256 px), nearest resampling of class rasters; outside = transparent, in-area no data = grey |
 | Manifest | `run` | `tiles/<region>/manifest.json`: per layer source, resolution, date, method, limitations, legend; `data/regions/<region>/run.json`: input URLs, hashes, params, git commit, timings |
-| Viewer | `web/terrain-viewer/index.html` | MapLibre GL; refuses layers missing source/date/limitations (Safety 3); per-region forecast link (from the region config, via the manifest), education banner, region picker from `tiles/index.json` |
+| 3D explorer products | `explore` | `terrain/` Terrarium elevation tiles from the region DEM (z10-14; outside the DEM and in a 60% margin up to z12, filled from Tilezen Terrain Tiles so the 3D surface has no walls); `inspect/` value tiles at the top zoom (ATES class, slope, aspect bin, start zone, runout, traps, forest packed into RGB, see `INSPECT_ENCODING`); `zones.geojson`: ATES 3-4 patches split by aspect quadrant, ranked by area, with per-zone stats |
+| Viewer | `web/terrain-viewer/index.html` | MapLibre GL; refuses layers missing source/date/limitations (Safety 3); per-region forecast link (from the region config, via the manifest), education banner, region picker from `tiles/index.json`. 3D terrain (tilt/rotate, height exaggeration, hillshade), complex/extreme zone list (sort, aspect filter, fly-to camera facing the slope), click-to-inspect popup (class, slope, aspect, elevation and what drives the rating), hover readout |
 
 Projections: analysis in UTM metres (slope needs equal x/y units); display in web mercator. Rasters are
 north-up; NaN means no data and propagates (a cell next to no data is itself no data).
