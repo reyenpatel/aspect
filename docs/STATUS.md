@@ -28,6 +28,8 @@ Last updated 2026-12-19. Read this first, then SPEC.md, docs/REGIONS.md, docs/DA
    the owner for per-host approvals.
 7. **Official forecast text** that contains "safe" (e.g. avalanche.org's Low-danger advice) is shown verbatim;
    the safety lint applies only to text we write. Pending the owner's confirmation (docs/SAFETY.md).
+8. **Private use, not production** (2026-12-19). Build for the owner's own use; production-only concerns
+   (e.g. a commercial base-map provider for heavy traffic) are out of scope. openstreetmap.org tiles stay.
 
 ## How to resume in a new session
 
@@ -45,7 +47,6 @@ python -m http.server   # then open /web/terrain-viewer/?tiles=/tiles/central_wa
 - Exposure thresholds were fitted on the only two expert-mapped sites; held-out agreement is 62-68%. More
   expert maps (or the owner's own field checks in the Wasatch) would be the next accuracy step.
 - Terrain-trap flags are computed but not displayed or validated.
-- The dev viewer uses openstreetmap.org tiles, which the OSM tile policy does not allow for production.
 
 - avalanche.org publishes no terms of use; with no outreach, the owner decides whether to display its feed.
 - Avalanche Canada's terms forbid reproduction without written consent, so its forecasts are not used.
