@@ -11,6 +11,13 @@ Last updated 2026-12-19. Read this first, then SPEC.md, docs/REGIONS.md, docs/DA
 - Milestone 4 (exposure classification): done. Own model (decision 0004), parameters in
   `pipeline/params/ates_v1.json`. Agreement with the OSF expert maps: 81.9% Bow Summit, 69-70% Connaught
   (in-sample), 62-68% on a held-out site (docs/RESULTS.md).
+- Ski-resort regions (2026-12-19, owner request): Vail, Whistler and Zermatt build tiles alongside the
+  Central Wasatch; the viewer has a region picker and a per-region forecast link. Data and gaps per
+  region in docs/REGIONS.md ("Ski-resort regions").
+- 3D explorer (2026-12-19, owner request): the viewer shows the terrain in 3D, outlines and lists
+  complex/extreme slope faces (ATES 3-4) with fly-to, and inspects any clicked spot. New pipeline
+  products per region: `terrain/`, `inspect/`, `zones.geojson` (docs/DESIGN.md). Regions built before
+  this change need a re-run to get them; the viewer falls back to 2D without them.
 - Next: milestone 5 (conditions hub).
 
 ## Owner decisions (override SPEC.md where they conflict)
@@ -39,6 +46,7 @@ uv run pytest
 uv run python -m terrain_pipeline.osf_validation   # re-downloads the OSF validation data into data/ (~210 MB)
 uv run python -m terrain_pipeline.osf_experiment --canopy meta --params pipeline/params/ates_v1.json
 uv run python -m terrain_pipeline.run              # Central Wasatch rasters + tiles (~2 min)
+uv run python -m terrain_pipeline.run --region pipeline/regions/vail.toml   # also whistler, zermatt
 python -m http.server   # then open /web/terrain-viewer/?tiles=/tiles/central_wasatch
 ```
 
