@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aspect terrain viewer</title>
+<link href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, sans-serif; }
+  #map { position: absolute; inset: 0; }
+  #panel { position: absolute; top: 10px; left: 10px; width: 330px; max-height: calc(100% - 40px);
+           overflow: auto; background: #fff; border-radius: 8px; padding: 12px 14px;
+           box-shadow: 0 1px 6px rgba(0,0,0,.25); }
+  #banner { background: #fff4d6; border: 1px solid #e5c25a; border-radius: 6px; padding: 8px; margin-bottom: 10px; }
+  h1 { font-size: 16px; margin: 0 0 6px; }
+  h2 { font-size: 13px; margin: 10px 0 4px; }
+  .swatch { display: inline-block; width: 14px; height: 14px; border: 1px solid #999; vertical-align: -2px; margin-right: 6px; }
+  .meta { color: #444; font-size: 12px; }
+  ul { padding-left: 18px; margin: 4px 0; }
+  label { display: block; margin: 3px 0; }
+  #error { color: #a00; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="panel">
+  <div id="banner">
+    <strong>Planning aid only.</strong> These layers describe terrain, not today's avalanche conditions.
+    Check the official avalanche forecast before every trip:
+    <a href="https://utahavalanchecenter.org/forecast/salt-lake" target="_blank" rel="noopener">Utah Avalanche Center, Salt Lake</a>.
+    This tool is not a substitute for avalanche training, a partner, rescue gear or professional judgment.
+    <a href="https://avalanche.org/avalanche-education/" target="_blank" rel="noopener">Find a course</a>.
+  </div>
+  <h1 id="title">Aspect terrain viewer</h1>
+  <div id="layers"></div>
+  <div id="details"></div>
+  <p id="error"></p>
+</div>
+<script>
+// Usage: serve the repo root (python -m http.server) and open
+//   /web/terrain-viewer/?tiles=/tiles/central_wasatch
+const params = new URLSearchParams(location.search);
+const base = params.get("tiles") || "/tiles/central_wasatch";
+const REQUIRED = ["id", "title", "tiles", "source", "resolution_m", "date", "limitations", "legend", "colors"];
+
+function rgba(c) { return `rgba(${c[0]},${c[1]},${c[2]},${(c[3] / 255).toFixed(2)})`; }
+
+function validLayer(l) {
+  // Safety principle 3: a layer without source, resolution, date and limitations is never shown.
+  return REQUIRED.every(k => l[k] !== undefined && l[k] !== null && l[k] !== "") &&
+         Array.isArray(l.limitations) && l.limitations.length > 0;
+}
+
+function renderDetails(layer, manifest) {
+  const legend = layer.legend.map(([label, idx]) => {
+    const c = idx === null ? [0, 0, 0, 0] : layer.colors[idx];
+    return `<div><span class="swatch" style="background:${rgba(c)}"></span>${label}</div>`;
+  }).join("") + `<div><span class="swatch" style="background:${rgba(layer.nodata_color)}"></span>no data</div>`;
+  document.getElementById("details").innerHTML = `
+    <h2>${layer.title}</h2>${legend}
+    <p class="meta">Source: ${layer.source}<br>Resolution: ${layer.resolution_m} m · Generated: ${layer.date}<br>
+    Method: ${layer.method}</p>
+    <h2>Known limitations</h2><ul>${layer.limitations.map(t => `<li>${t}</li>`).join("")}</ul>
+    <p class="meta">${manifest.attribution}</p>`;
+}
+
+fetch(`${base}/manifest.json`).then(r => {
+  if (!r.ok) throw new Error(`manifest not found at ${base}/manifest.json; run the pipeline first`);
+  return r.json();
+}).then(manifest => {
+  document.getElementById("title").textContent = manifest.title;
+  const [w, s, e, n] = manifest.bbox;
+  const map = new maplibregl.Map({
+    container: "map",
+    style: {
+      version: 8,
+      sources: { osm: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+                        tileSize: 256, maxzoom: 19,
+                        attribution: "© <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors" } },
+      layers: [{ id: "osm", type: "raster", source: "osm" }],
+    },
+    bounds: [[w, s], [e, n]],
+  });
+  map.addControl(new maplibregl.NavigationControl());
+  map.addControl(new maplibregl.ScaleControl({ unit: "metric" }));
+  map.addControl(new maplibregl.AttributionControl({ customAttribution: manifest.attribution }));
+  const shown = manifest.layers.filter(validLayer);
+  const rejected = manifest.layers.length - shown.length;
+  if (rejected) document.getElementById("error").textContent = `${rejected} layer(s) hidden: missing source, date or limitations.`;
+  map.on("load", () => {
+    const box = document.getElementById("layers");
+    shown.forEach((l, i) => {
+      map.addSource(l.id, { type: "raster", tiles: [`${new URL(base, location.href).href}/${l.tiles}`],
+                            tileSize: 256, minzoom: manifest.minzoom, maxzoom: manifest.maxzoom,
+                            bounds: [w, s, e, n] });
+      map.addLayer({ id: l.id, type: "raster", source: l.id, paint: { "raster-resampling": "nearest" },
+                     layout: { visibility: i === 0 ? "visible" : "none" } });
+      const lab = document.createElement("label");
+      lab.innerHTML = `<input type="radio" name="layer" ${i === 0 ? "checked" : ""}> ${l.title}`;
+      lab.querySelector("input").addEventListener("change", () => {
+        shown.forEach(o => map.setLayoutProperty(o.id, "visibility", o.id === l.id ? "visible" : "none"));
+        renderDetails(l, manifest);
+      });
+      box.appendChild(lab);
+    });
+    if (shown.length) renderDetails(shown[0], manifest);
+  });
+}).catch(err => { document.getElementById("error").textContent = err.message; });
+</script>
+</body>
+</html>

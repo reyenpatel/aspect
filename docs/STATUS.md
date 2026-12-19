@@ -5,9 +5,13 @@ Last updated 2026-12-19. Read this first, then SPEC.md, docs/REGIONS.md, docs/DA
 ## Where things are
 
 - Milestone 1 (setup): done. Milestone 2 (region research): done, see docs/REGIONS.md.
-- Milestone 4's validation harness was built early: `terrain_pipeline.validate` scores a map against expert
-  maps and reproduces the published AutoATES v2 numbers (docs/RESULTS.md).
-- Next: milestone 3 (terrain pipeline), then milestone 4 (our own exposure classifier), scored with the harness.
+- Milestone 3 (terrain pipeline): done. 3DEP + Meta canopy ingestion, slope/aspect/curvature with tiled
+  processing, slope-angle and exposure tiles, manifest, MapLibre viewer (`web/terrain-viewer/`).
+  Working region: Central Wasatch (owner decision 4 still to confirm; change `pipeline/regions/*.toml`).
+- Milestone 4 (exposure classification): done. Own model (decision 0004), parameters in
+  `pipeline/params/ates_v1.json`. Agreement with the OSF expert maps: 81.9% Bow Summit, 69-70% Connaught
+  (in-sample), 62-68% on a held-out site (docs/RESULTS.md).
+- Next: milestone 5 (conditions hub).
 
 ## Owner decisions (override SPEC.md where they conflict)
 
@@ -24,6 +28,8 @@ Last updated 2026-12-19. Read this first, then SPEC.md, docs/REGIONS.md, docs/DA
    the owner for per-host approvals.
 7. **Official forecast text** that contains "safe" (e.g. avalanche.org's Low-danger advice) is shown verbatim;
    the safety lint applies only to text we write. Pending the owner's confirmation (docs/SAFETY.md).
+8. **Private use, not production** (2026-12-19). Build for the owner's own use; production-only concerns
+   (e.g. a commercial base-map provider for heavy traffic) are out of scope. openstreetmap.org tiles stay.
 
 ## How to resume in a new session
 
@@ -31,9 +37,16 @@ Last updated 2026-12-19. Read this first, then SPEC.md, docs/REGIONS.md, docs/DA
 uv sync
 uv run pytest
 uv run python -m terrain_pipeline.osf_validation   # re-downloads the OSF validation data into data/ (~210 MB)
+uv run python -m terrain_pipeline.osf_experiment --canopy meta --params pipeline/params/ates_v1.json
+uv run python -m terrain_pipeline.run              # Central Wasatch rasters + tiles (~2 min)
+python -m http.server   # then open /web/terrain-viewer/?tiles=/tiles/central_wasatch
 ```
 
 ## Open items
+
+- Exposure thresholds were fitted on the only two expert-mapped sites; held-out agreement is 62-68%. More
+  expert maps (or the owner's own field checks in the Wasatch) would be the next accuracy step.
+- Terrain-trap flags are computed but not displayed or validated.
 
 - avalanche.org publishes no terms of use; with no outreach, the owner decides whether to display its feed.
 - Avalanche Canada's terms forbid reproduction without written consent, so its forecasts are not used.

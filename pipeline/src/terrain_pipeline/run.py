@@ -1,0 +1,226 @@
+"""Reproducible regional run: fetch data, compute terrain layers and ATES classes, write rasters,
+map tiles and a manifest that records data versions, parameters, timings and layer metadata.
+
+    uv run python -m terrain_pipeline.run --region pipeline/regions/central_wasatch.toml \
+        [--params pipeline/params/ates_v1.json] [--zooms 10-15]
+
+Outputs (git-ignored): ``data/regions/<name>/*.tif`` (rasters) and ``tiles/<name>/`` (tiles +
+manifest).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import subprocess
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from terrain_pipeline import grid, model, render, sources, terrain, tiles, tiling
+from terrain_pipeline.grid import Grid
+
+LIMITATIONS_COMMON = [
+    "Describes terrain only. It says nothing about today's avalanche danger: read the official "
+    "forecast.",
+    "A 10 m elevation model smooths out small features: small gullies, cliff bands, creek beds and "
+    "rollovers can be missing.",
+    "Grey cells are 'no data': the layer could not be computed there. Nothing is guessed.",
+]
+
+LAYERS: dict[str, dict[str, Any]] = {
+    "slope": {
+        "title": "Slope angle",
+        "legend": [["< 30°", None], ["30-35°", 1], ["35-40°", 2], ["40-45°", 3], ["≥ 45°", 4]],
+        "method": "Horn (1981) 3x3 finite differences on the DEM; bands at 30/35/40/45 degrees.",
+        "limitations": [
+            "Slope is averaged over a 30 m window; short steep pitches can be steeper."
+        ],
+    },
+    "ates": {
+        "title": "Avalanche terrain exposure (ATES, automated)",
+        "legend": [
+            ["0 non-avalanche", None],
+            ["1 simple", 1],
+            ["2 challenging", 2],
+            ["3 complex", 3],
+            ["4 extreme", 4],
+        ],
+        "method": "Automated ATES v2 classification (release areas, energy-line runout, forest, "
+        "slope) "
+        "re-implemented after Toft et al. (2024); see docs/DESIGN.md.",
+        "limitations": [
+            "Automated, not expert-made. Agreement with expert maps was measured only in two "
+            "Canadian "
+            "areas (docs/RESULTS.md); the same accuracy in this region is an assumption.",
+            "Runout is a terrain-based approximation; real avalanches can run farther.",
+            "Forest cover comes from satellite imagery several years old; burns, logging and "
+            "avalanche damage since then are missing.",
+        ],
+    },
+}
+
+
+def _git_commit() -> str:
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
+def _sha(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()[:16]
+
+
+def fetch_inputs(region: sources.Region, out: Path, log: dict[str, Any]) -> tuple[Grid, Grid]:
+    target = region.empty_grid()
+    dem_path, can_path = out / "dem.tif", out / "canopy_cover.tif"
+    lonlat = sources.grid_lonlat_bounds(target)
+    log["inputs"] = {
+        "dem": {"source": "USGS 3DEP 1/3 arc-second", "files": sources.tiles_3dep_13(lonlat)},
+        "canopy": {
+            "source": "Meta & WRI High Resolution Canopy Height Maps (2024), cover = share of 1 "
+            "m cells "
+            f">= {sources.CANOPY_HEIGHT_M} m",
+            "files": [
+                sources.META_CHM_URL.format(qk=q)
+                for q in sources.quadkeys_covering(lonlat, sources.META_CHM_ZOOM)
+            ],
+        },
+    }
+    if not dem_path.exists():
+        t = time.perf_counter()
+        grid.write(dem_path, sources.fetch_dem_3dep(target))
+        log["timings_s"]["fetch_dem"] = round(time.perf_counter() - t, 1)
+    if not can_path.exists():
+        t = time.perf_counter()
+        grid.write(can_path, sources.fetch_canopy_cover_meta(target))
+        log["timings_s"]["fetch_canopy"] = round(time.perf_counter() - t, 1)
+    log["inputs"]["dem"]["sha256_16"] = _sha(dem_path)
+    log["inputs"]["canopy"]["sha256_16"] = _sha(can_path)
+    log["inputs"]["fetched_at"] = datetime.fromtimestamp(dem_path.stat().st_mtime, UTC).isoformat(
+        timespec="seconds"
+    )
+    return grid.read(dem_path), grid.read(can_path)
+
+
+def run(
+    region_path: Path, params: model.ModelParams, zooms: range, data_root: Path, tile_root: Path
+) -> dict[str, Any]:
+    region = sources.Region.load(region_path)
+    out = data_root / region.name
+    tdir = tile_root / region.name
+    out.mkdir(parents=True, exist_ok=True)
+    log: dict[str, Any] = {
+        "region": region.name,
+        "title": region.title,
+        "bbox_lonlat": region.bbox,
+        "crs": region.crs.to_string(),
+        "resolution_m": region.resolution_m,
+        "git_commit": _git_commit(),
+        "started_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "params": params.to_dict(),
+        "timings_s": {},
+    }
+    dem, canopy = fetch_inputs(region, out, log)
+    valid = ~np.isnan(dem.data)
+    log["area_km2"] = round(float(valid.sum()) * dem.cell_area / 1e6, 1)
+    log["cells"] = int(valid.sum())
+
+    t = time.perf_counter()
+    tiling.apply_file(out / "dem.tif", out / "slope.tif", terrain.slope_deg, size=1024, halo=1)
+    tiling.apply_file(out / "dem.tif", out / "aspect.tif", terrain.aspect_deg, size=1024, halo=1)
+    log["timings_s"]["slope_aspect_tiled"] = round(time.perf_counter() - t, 1)
+
+    t = time.perf_counter()
+    res = model.classify_dem(dem, canopy, params)
+    layers, ates = res.layers, res.ates
+    trap = model.trap_flags(layers, params)
+    log["timings_s"]["release_runout_classify"] = round(time.perf_counter() - t, 1)
+    log["analysis_cell_m"] = round(res.analysis.dx, 2)
+
+    slope_band = terrain.slope_bands(terrain.slope_deg(dem.data, dem.dx, dem.dy))
+    grid.write(out / "slope_bands.tif", dem.with_data(slope_band), dtype="int16", nodata=-1)
+    grid.write(out / "ates.tif", dem.with_data(ates), dtype="int16", nodata=-1)
+    a = res.analysis  # release, runout and traps live on the analysis grid
+    grid.write(out / "traps.tif", a.with_data(trap), dtype="uint8", nodata=255)
+    grid.write(out / "release.tif", a.with_data(layers.release), dtype="uint8", nodata=255)
+    grid.write(out / "travel_angle.tif", a.with_data(layers.runout.travel_angle))
+    log["release_share"] = round(float(layers.release[~np.isnan(a.data)].mean()), 4)
+    log["ates_share"] = {int(c): round(float((ates[valid] == c).mean()), 4) for c in range(5)}
+
+    t = time.perf_counter()
+    tile_stats = {}
+    for name, cls, colors in (
+        ("slope", slope_band, render.SLOPE_COLORS),
+        ("ates", ates, render.ATES_COLORS),
+    ):
+        data = np.where(valid, cls, np.nan).astype(np.float64)
+        tile_stats[name] = tiles.write_tiles(dem.with_data(data), colors, tdir / name, zooms)
+    log["timings_s"]["tiles"] = round(time.perf_counter() - t, 1)
+    log["tiles"] = tile_stats
+    log["finished_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+
+    date = log["finished_at"][:10]
+    manifest = {
+        "region": region.name,
+        "title": region.title,
+        "bbox": region.bbox,
+        "minzoom": zooms.start,
+        "maxzoom": zooms.stop - 1,
+        "generated": date,
+        "git_commit": log["git_commit"],
+        "attribution": "Elevation: USGS 3DEP. Forest: Meta and World Resources Institute (WRI), "
+        "High "
+        "Resolution Canopy Height Maps, CC BY 4.0 (imagery © 2016 Maxar).",
+        "layers": [],
+    }
+    for name, meta in LAYERS.items():
+        manifest["layers"].append(
+            {
+                "id": name,
+                "tiles": f"{name}/{{z}}/{{x}}/{{y}}.png",
+                **meta,
+                "colors": (render.SLOPE_COLORS if name == "slope" else render.ATES_COLORS).tolist(),
+                "nodata_color": render.NODATA_COLOR.tolist(),
+                "source": "USGS 3DEP 1/3 arc-second DEM"
+                + (" + Meta/WRI canopy height" if name == "ates" else ""),
+                "resolution_m": region.resolution_m,
+                "date": date,
+                "limitations": LIMITATIONS_COMMON + meta["limitations"],
+            }
+        )
+    tdir.mkdir(parents=True, exist_ok=True)
+    (tdir / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
+    (out / "run.json").write_text(json.dumps(log, indent=2))
+    return log
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--region", type=Path, default=Path("pipeline/regions/central_wasatch.toml"))
+    ap.add_argument("--params", type=Path, default=Path("pipeline/params/ates_v1.json"))
+    ap.add_argument("--zooms", default="10-15")
+    ap.add_argument("--data", type=Path, default=Path("data/regions"))
+    ap.add_argument("--tiles", type=Path, default=Path("tiles"))
+    a = ap.parse_args()
+    z0, z1 = (int(v) for v in a.zooms.split("-"))
+    params = model.ModelParams.load(a.params) if a.params.exists() else model.ModelParams()
+    log = run(a.region, params, range(z0, z1 + 1), a.data, a.tiles)
+    print(
+        json.dumps({k: log[k] for k in ("area_km2", "timings_s", "tiles", "ates_share")}, indent=2)
+    )
+
+
+if __name__ == "__main__":
+    main()

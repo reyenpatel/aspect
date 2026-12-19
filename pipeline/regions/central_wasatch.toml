@@ -1,0 +1,10 @@
+# Central Wasatch, Utah (UAC Salt Lake zone): Big and Little Cottonwood, Mill Creek, Mill B, the
+# Park City ridgeline. Working pick per docs/STATUS.md owner decision 4 (final confirmation pending).
+name = "central_wasatch"
+title = "Central Wasatch, UT"
+# west, south, east, north in degrees (WGS84)
+bbox = [-111.82, 40.52, -111.52, 40.70]
+crs = "EPSG:32612"          # WGS 84 / UTM zone 12N
+resolution_m = 10.0         # matches USGS 3DEP 1/3 arc-second (~10 m)
+dem = "3dep_13"
+canopy = "meta_chm_2024"

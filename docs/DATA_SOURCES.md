@@ -9,13 +9,14 @@ Status values: `candidate` (not yet verified) · `verified` (terms read at the s
 
 | Data | Source | Access | License / terms | Attribution | Refresh | Status |
 |---|---|---|---|---|---|---|
-| Elevation | USGS 3D Elevation Program (3DEP) | TNM Access API (`tnmaccess.nationalmap.gov/api/v1/products`); files on S3 `prd-tnm` | U.S. public domain | "acknowledge the USGS as the source" | static per acquisition | verified 2026-12-18 |
+| Elevation | USGS 3D Elevation Program (3DEP) | TNM Access API (`tnmaccess.nationalmap.gov/api/v1/products`); files on S3 `prd-tnm` | U.S. public domain | "acknowledge the USGS as the source" | static per acquisition | **in use** (1/3 arc-second seamless, `current/` tiles), verified 2026-12-18 |
+| Forest cover (in use) | Meta & WRI High Resolution Canopy Height Maps v1 (global, 1 m, Maxar imagery; acquisition dates vary by location) | public S3 bucket `dataforgood-fb-data`, `forests/v1/alsgedi_global_v6_float/chm/{quadkey}.tif` (zoom-9 quadkeys), read over HTTPS range requests, no account | **CC BY 4.0** | "Meta and World Resources Institute (WRI). 2024. High Resolution Canopy Height Maps. Accessed <date>." and source imagery "© 2016 Maxar" | static (update frequency "TBD" per registry) | **in use**, verified 2026-12-19 |
 | Forest cover | USFS Tree Canopy Cover via MRLC | MRLC downloads | to verify on the dataset's metadata (USFS/USGS products are normally public domain) | to verify | annual (1985–2025 released Oct 2026) | candidate: **coverage verified** (CONUS, SE Alaska, HI, PR, USVI; not Southcentral Alaska) |
 | Avalanche forecasts | Regional centers via avalanche.org public API | `api.avalanche.org/v2/public/products/map-layer` (93 zones, 29 centers) | **no terms page found** (`/terms-of-use/`, `/terms/`, `/privacy-policy/` all 404); robots.txt allows all with `Crawl-delay: 10` | link to each center's forecast (`link` field) | daily (season) | candidate: access verified, **terms unresolved; ask avalanche.org before production use** |
 | Snow stations | NRCS SNOTEL (AWDB REST API) | `wcc.sc.egov.usda.gov/awdbRestApi/services/v1/stations` (works without a key) | to verify (USDA data, normally public domain) | to verify | hourly | candidate: access verified |
 | Weather / wind | National Weather Service API | `api.weather.gov` (requires a User-Agent; contact string set by the owner in `.env`) | public domain; must not claim as own, imply NWS endorsement, or present modified content as NWS's | identify NWS material as not subject to copyright | hourly | verified 2026-12-18 |
 | Observations / trip reports | Avalanche center public observations; trip-report sites | per site | per site; skip without permission | per site | per source | candidate |
-| Base map | OpenStreetMap-derived tiles | to choose | ODbL for OSM data (to verify per tile provider) | "© OpenStreetMap contributors" | per provider | candidate |
+| Base map | OpenStreetMap standard tiles (`tile.openstreetmap.org`) | direct tile URLs | ODbL data; OSMF tile usage policy allows light use with attribution, forbids heavy use | "© OpenStreetMap contributors" | per provider | **in use** (private, low-volume use; owner decision 8) |
 | Validation (US expert exposure maps) | See docs/REGIONS.md: no public, licensed, expert-made US map found | — | — | — | — | none available; see decision 0003 |
 | Elevation (Alaska alt.) | Alaska DGGS RDF 2020-16, Turnagain Pass lidar (2018) | DGGS publication page | to verify | cite Wikstrom Jones et al., 2021 | static | candidate |
 | Validation (expert ATES maps) | Sykes et al. (2023), OSF project zxjw5: expert consensus maps for Bow Summit and Connaught Creek, plus inputs and AutoATES outputs | OSF API (`api.osf.io`); files served from OSF's Canadian storage | **GPL-3.0** (code and data) | cite Sykes et al. 2023 and Toft et al. 2024 | static | verified 2026-12-19, in use for validation; downloaded by script, never committed |
@@ -37,5 +38,10 @@ Each verification records date, the exact page or document read, and anything re
 - 2026-12-18 · MRLC: tree canopy cover released for CONUS, Southeastern Alaska, HI, PR, USVI (1985–2025).
 - 2026-12-19 · OSF zxjw5: project license GPL-3.0 (OSF API `node_license`). Avalanche Canada website
   terms: "may not be reproduced or copied without prior written consent", so not used.
+- 2026-12-19 · Meta/WRI canopy height: AWS Open Data registry page `registry.opendata.aws/dataforgood-fb-forests`:
+  license CC BY 4.0; credit Meta and WRI, 2024, with access date; source imagery © 2016 Maxar. Tiles are
+  EPSG:3857, ~1.19 m, uint8 metres, 65,536-px strips with deflate compression. Used to derive % canopy cover.
+- 2026-12-19 · USGS 3DEP 1/3 arc-second: TNM Access API lists `USGS_13_n41w112` (current) covering the
+  Central Wasatch; files are cloud-optimised GeoTIFFs (512-px tiles, overviews) on `prd-tnm`.
 - 2026-12-18 · CNFAIC mapping page: ATES web map "created using an automated computer based approach";
   site footer "All rights reserved".

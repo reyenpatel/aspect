@@ -1,0 +1,51 @@
+{
+  "release": {
+    "slope_a": 11.0,
+    "slope_b": 4.0,
+    "slope_c": 43.0,
+    "shelter_a": 3.0,
+    "shelter_b": 10.0,
+    "shelter_c": 3.0,
+    "forest_a": 40.0,
+    "forest_b": 3.5,
+    "forest_c": -15.0,
+    "shelter_radius_m": 60.0,
+    "threshold": 0.15,
+    "min_cells": 3
+  },
+  "runout": {
+    "alpha_deg": 24.0,
+    "max_z_delta": 270.0,
+    "exponent": 8.0,
+    "inertia": 3.0,
+    "walkers": 8,
+    "forest_friction_deg": 10.0,
+    "forest_no_effect_z_delta": 45.0,
+    "max_path_m": 6000.0,
+    "seed": 0,
+    "chunk_sources": 8000
+  },
+  "exposure": {
+    "s01": 12.0,
+    "s12": 14.0,
+    "s23": 28.0,
+    "s34": 42.3,
+    "smooth_m": 0.0,
+    "a2": 26.3,
+    "a3": 31.8,
+    "c1_m2": 22392.9,
+    "c2_m2": 69513.2,
+    "tree1": 2.0,
+    "tree2": 23.6,
+    "tree3": 32.9,
+    "min_patch_m2": 40000.0
+  },
+  "traps": {
+    "gully_plan_curv": 0.002,
+    "gully_release_area_m2": 20000.0,
+    "cliff_deg": 50.0,
+    "transition_profile_curv": 0.004,
+    "transition_max_slope_deg": 30.0
+  },
+  "analysis_cell_m": 25.0
+}
