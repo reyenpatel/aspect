@@ -36,3 +36,8 @@ testpaths = ["tests", "pipeline/tests", "ingestion/tests", "api/tests"]
 addopts = "-q --strict-markers --import-mode=importlib"
 pythonpath = ["."]
 markers = ["network: calls a real external service (never run in CI)"]
+
+[[tool.mypy.overrides]]
+# rasterio ships no type stubs
+module = ["rasterio", "rasterio.*"]
+ignore_missing_imports = true

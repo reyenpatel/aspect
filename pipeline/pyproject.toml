@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Offline terrain pipeline: elevation and forest data to terrain layers and map tiles"
 requires-python = ">=3.12"
 dependencies = [
+    "affine>=3.0",
     "numpy>=2.5.5",
     "rasterio>=1.5.2",
 ]
