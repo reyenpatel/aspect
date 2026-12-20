@@ -23,6 +23,10 @@ Last updated 2026-12-19. Read this first, then SPEC.md, docs/REGIONS.md, docs/DA
   artifact.
 - Look (owner, 2026-12-19): black background, ATES as a thermal ramp (blue, yellow, orange, red), no blank
   areas (DEM gaps filled from Tilezen tiles, flagged), Times New Roman editorial home page.
+- Look (owner, 2026-12-20): the 3D terrain stops where each region's data ends (no surrounding
+  context terrain); class edges drawn as smooth curves, not pixel steps; OpenStreetMap place names,
+  ski lifts and runs on the map, and the click popup names the nearest landmark and lift. Runs are
+  dotted white, not piste colours, because blue/red/orange already mean ATES classes.
 - Next: milestone 5 (conditions hub).
 
 ## Owner decisions (override SPEC.md where they conflict)

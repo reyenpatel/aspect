@@ -34,6 +34,8 @@ uv run python tools/build_prototype.py --serve   # writes dist/prototype/, open 
 hosted on any static file host. It opens on a home page (`web/home/`) that leads into the explorer
 (`explore.html#vail`, `#zermatt`, ...). With no
 internet base map available, the hosted copy shows terrain shading and an elevation tint instead.
+Place names, lifts and runs come from OpenStreetMap at build time (`labels.geojson`); the label fonts
+are packed into `glyphs.json`, so the hosted copy needs no font server.
 
 Docs: [Design](docs/DESIGN.md) · [Safety](docs/SAFETY.md) · [Data sources](docs/DATA_SOURCES.md) ·
 [Results](docs/RESULTS.md) · [Decisions](docs/decisions/)

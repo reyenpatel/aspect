@@ -21,11 +21,36 @@ import functools
 import http.server
 import json
 import shutil
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_BUNDLE = 28 * 1024 * 1024  # characters per part: under common 32 MiB per-file upload limits
+
+# Label fonts for the explorer (Noto Sans, SIL Open Font License), as MapLibre glyph ranges:
+# Latin, Latin Extended A/B, combining marks, Latin Extended Additional, punctuation.
+GLYPHS_URL = "https://protomaps.github.io/basemaps-assets/fonts/"
+GLYPH_FONTS = ("Noto Sans Regular", "Noto Sans Medium", "Noto Sans Italic")
+GLYPH_RANGES = ("0-255", "256-511", "512-767", "768-1023", "7680-7935", "8192-8447")
+
+
+def glyphs(cache: Path) -> dict[str, str]:
+    """``{"<font>/<range>": base64 PBF}`` for the bundled explorer (cached under ``cache``)."""
+    out = {}
+    for font in GLYPH_FONTS:
+        for rng in GLYPH_RANGES:
+            path = cache / font / f"{rng}.pbf"
+            if not path.exists():
+                url = GLYPHS_URL + urllib.parse.quote(font) + f"/{rng}.pbf"
+                req = urllib.request.Request(url, headers={"User-Agent": "aspect-prototype-build"})
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    body = resp.read()
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(body)
+            out[f"{font}/{rng}"] = base64.b64encode(path.read_bytes()).decode()
+    return out
 
 
 def bundle_layer(src: Path, out: Path, name: str) -> list[str]:
@@ -83,6 +108,7 @@ def build(tiles: Path, out: Path, data_root: Path = ROOT / "data" / "regions") -
     shutil.copy(ROOT / "web/home/index.html", out / "index.html")
     shutil.copytree(ROOT / "web/home/img", out / "img")
     shutil.copy(ROOT / "web/terrain-viewer/index.html", out / "explore.html")
+    (out / "glyphs.json").write_text(json.dumps(glyphs(data_root.parent / "glyphs")))
     index = json.loads((tiles / "index.json").read_text())
     built = []
     for region in index["regions"]:
@@ -101,6 +127,9 @@ def build(tiles: Path, out: Path, data_root: Path = ROOT / "data" / "regions") -
             # plain .json: some static hosts do not serve .geojson
             shutil.copy(src / "zones.geojson", dst / "zones.json")
             manifest["explore"]["zones"]["file"] = "zones.json"
+        if (src / "labels.geojson").exists() and "labels" in manifest.get("explore", {}):
+            shutil.copy(src / "labels.geojson", dst / "labels.json")
+            manifest["explore"]["labels"]["file"] = "labels.json"
         manifest["bundled"] = True
         (dst / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
         built.append({**region, **region_summary(region["name"], manifest, data_root)})
