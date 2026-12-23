@@ -60,11 +60,13 @@ footer{padding:36px 0 60px;font-size:14px;color:#7d7a72;border-top:1px solid var
 @media(max-width:860px){.hero::after{background:linear-gradient(180deg,rgba(5,5,5,.7),rgba(5,5,5,.72) 40%,rgba(5,5,5,.96))}nav a{display:none}.region,.notice .wrap{grid-template-columns:minmax(0,1fr)}.region:nth-child(even) figure{order:0}
   .scale{grid-template-columns:minmax(0,1fr)}.steps,.stats{grid-template-columns:minmax(0,1fr)}}
 </style>
+<script src="../conditions/conditions.js" data-data="../../conditions/" data-page="../conditions/#" data-explorer="../terrain-viewer/?tiles=/tiles/"></script>
 </head>
 <body>
 <nav aria-label="Sections"><div class="wrap">
   <b>ASPECT</b>
   <a href="#regions">Regions</a>
+  <a href="../conditions/">Conditions</a>
   <a href="#reading">The colour code</a>
   <a href="#method">Method</a>
 </div></nav>
@@ -194,12 +196,18 @@ footer{padding:36px 0 60px;font-size:14px;color:#7d7a72;border-top:1px solid var
           </div>
           ${bar ? `<div class="bar" role="img" aria-label="Share by class: ${ATES.map(([n], i) => `${n} ${pct(share[i] || 0)}`).join(", ")}">${bar}</div>
             <div class="barlab">${ATES.slice(1).map(([n, c], i) => `<span><i style="background:${c}"></i>${n.toLowerCase()} ${pct(share[i + 1] || 0)}</span>`).join("")}</div>` : ""}
-          ${fc ? `<p class="fc">Forecast: <a href="${esc(fc)}" target="_blank" rel="noopener">${esc(r.forecast.name)}</a></p>` : ""}
-          <a class="btn" href="explore.html#${encodeURIComponent(r.name)}">Enter in 3D</a>
+          ${fc ? `<p class="fc" data-forecast="${esc(r.name)}">Forecast: <a href="${esc(fc)}" target="_blank" rel="noopener">${esc(r.forecast.name)}</a></p>` : ""}
+          <div class="btns"><a class="btn" href="explore.html#${encodeURIComponent(r.name)}">Enter in 3D</a>
+            <a class="btn" href="${esc(Aspect.pageUrl(r.name))}">Conditions</a></div>
         </div></article>`;
     }).join("");
     document.getElementById("forecasts").innerHTML = regions.filter(r => r.forecast && safeUrl(r.forecast.url)).map(r =>
-      `<li><em>${esc(r.title.split(",")[0])}</em>: <a href="${esc(r.forecast.url)}" target="_blank" rel="noopener">${esc(r.forecast.name)}</a></li>`).join("");
+      `<li data-forecast="${esc(r.name)}"><em>${esc(r.title.split(",")[0])}</em>: <a href="${esc(r.forecast.url)}" target="_blank" rel="noopener">${esc(r.forecast.name)}</a></li>`).join("");
+    // Where today's rating is available, show it beside the link; otherwise the link stands alone.
+    regions.forEach(r => Aspect.load(r.name).then(doc => document.querySelectorAll(`[data-forecast="${CSS.escape(r.name)}"]`).forEach(el => {
+      const title = el.tagName === "LI" ? `<em>${esc(r.title.split(",")[0])}</em>: ` : "Forecast: ";
+      el.innerHTML = title + Aspect.summary(doc);
+    })).catch(() => {}));
   }).catch(() => {
     document.getElementById("list").innerHTML = `<p class="lede">The region list could not load. Open the <a href="explore.html">explorer</a> directly.</p>`;
   });

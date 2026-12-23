@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aspect conditions</title>
+<style>
+:root{color-scheme:dark;--bg:#050505;--ink:#efece4;--soft:#a9a59b;--line:#2a2826;--gold:#c9b98f;--data:#9fc6e8;--data2:#5f7f98}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.55 "Times New Roman",Times,serif;overflow-x:clip}
+h1,h2,h3{font-weight:400;line-height:1.1;margin:0}
+h1{font-size:clamp(40px,6vw,72px)}h2{font-size:clamp(28px,3.4vw,42px)}h3{font-size:22px}
+a{color:inherit;text-underline-offset:3px}
+a:focus-visible,button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+nav{padding:22px 0;border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:28px;align-items:center;flex-wrap:wrap}
+nav b{font-weight:400;font-size:26px;letter-spacing:.18em;margin-right:auto}nav b a{text-decoration:none}
+nav a{color:var(--soft)}nav b a{color:var(--ink)}
+.regions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.regions a{display:block;padding:20px 18px;text-decoration:none;border-right:1px solid var(--line);border-top:3px solid transparent}
+.regions a:last-child{border-right:0}.regions a[aria-current]{border-top-color:var(--gold);background:#0e0d0c}
+.regions a:hover{background:#0e0d0c}.regions strong{display:block;font-weight:400;font-size:21px;margin-bottom:8px}
+.regions .danger{font-size:15px}.regions .none{color:var(--soft);font-style:italic;font-size:16px}
+header.top{padding:52px 0 30px;display:flex;gap:24px;align-items:end;flex-wrap:wrap}
+header.top h1{margin-right:auto}
+.controls{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+button,select{font:inherit;font-size:16px;min-height:40px;padding:0 14px;color:var(--ink);background:#12110f;border:1px solid #57534b;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:#050505}
+section{padding:44px 0;border-top:1px solid var(--line)}
+.kicker{font-style:italic;color:var(--gold);margin:0 0 6px;font-size:18px}
+.meta{color:var(--soft);font-size:16px;margin:8px 0}
+.flag{display:inline-block;color:#ffd98a;border:1px dashed #a08c50;padding:0 8px;font-size:15px}
+.alert{border:1px solid #a08c50;background:#1d180c;color:#f1e6c8;padding:14px 18px;margin:18px 0}
+.zone{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:14px 40px;padding:26px 0;border-top:1px solid var(--line)}
+.zone:first-of-type{border-top:0}.zone .danger{font-size:30px;padding:6px 18px;margin-top:12px}
+.zone p{margin:0 0 12px;max-width:44em;white-space:pre-line}
+.advice{font-size:23px;line-height:1.4}
+.problem{border-left:2px solid var(--gold);padding-left:18px;margin:0 0 22px}
+.problem h3{text-transform:capitalize;margin-bottom:6px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:17px;font-variant-numeric:tabular-nums}
+th{font-weight:400;font-style:italic;color:var(--soft);text-align:right;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:bottom}
+td{text-align:right;padding:12px;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:0;white-space:normal;min-width:190px}
+td small{display:block;color:var(--soft);font-size:14px}.nd{color:#8a867d;font-style:italic}
+svg{display:block;overflow:visible}.spark{width:190px;height:44px}
+.panel{margin:26px 0 0}.panel h3{margin-bottom:4px}
+.plot{position:relative}.plot svg{width:100%;height:auto}
+.tip{position:absolute;pointer-events:none;background:#171512;border:1px solid #57534b;padding:6px 10px;font-size:15px;white-space:nowrap;display:none;z-index:3}
+.axis{fill:var(--soft);font:13px "Times New Roman",Times,serif}
+.totals{display:flex;gap:40px;flex-wrap:wrap;margin:20px 0}
+.totals b{display:block;font-weight:400;font-size:36px;line-height:1.1}.totals span{color:var(--soft);font-style:italic;font-size:16px}
+.periods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 36px;margin-top:24px}
+.periods p{margin:4px 0 0;color:#d2cec3;font-size:17px}
+footer{padding:30px 0 60px;border-top:1px solid var(--line);color:#8f8b82;font-size:15px}
+@media(max-width:860px){.regions{grid-template-columns:repeat(2,minmax(0,1fr))}.regions a{border-bottom:1px solid var(--line)}
+  .zone,.periods{grid-template-columns:minmax(0,1fr)}}
+</style>
+<script src="conditions.js" data-data="../../conditions/" data-page="./#" data-explorer="../terrain-viewer/?tiles=/tiles/"></script>
+</head>
+<body>
+<nav><div class="wrap"><b><a href="../home/">ASPECT</a></b><a id="toExplorer" href="#">See the terrain in 3D</a></div></nav>
+<div class="wrap">
+  <div class="regions" id="regions" aria-label="Regions"></div>
+  <main id="main"><p class="meta">Loading conditions…</p></main>
+</div>
+<footer><div class="wrap">
+  <p>Aspect shows what others publish and measure. It gives no opinion on today's danger. Read the full official forecast
+    before every trip. Not a substitute for avalanche training, a partner, rescue gear or professional judgment.
+    <a href="https://avalanche.org/avalanche-education/" target="_blank" rel="noopener">Find a course</a>.</p>
+  <p id="sources"></p>
+</div></footer>
+<script>
+{
+const { esc, link, time, ago, older, words, chip, ratings } = Aspect;
+const REGIONS = ["central_wasatch", "vail", "whistler", "zermatt"];  // equal standing, alphabetical
+const F = { at: 0, depth: 1, temp: 2, wind: 3, gust: 4, dir: 5 };       // station series columns
+const W = { at: 0, temp: 1, wind: 2, gust: 3, dir: 4, precip: 5, snow: 6 };  // weather columns
+const docs = new Map();
+let current = null, units = null, point = 0;
+
+const compass = d => ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"][Math.round(d / 22.5) % 16];
+const metric = () => units === "metric";
+const U = {
+  depth: { f: v => metric() ? v : v / 2.54, u: () => metric() ? "cm" : "in", d: 0 },
+  snow: { f: v => metric() ? v : v / 2.54, u: () => metric() ? "cm" : "in", d: 1 },
+  water: { f: v => metric() ? v : v / 25.4, u: () => metric() ? "mm" : "in", d: () => metric() ? 1 : 2 },
+  temp: { f: v => metric() ? v : v * 9 / 5 + 32, u: () => metric() ? "°C" : "°F", d: 0 },
+  wind: { f: v => metric() ? v : v / 1.609344, u: () => metric() ? "km/h" : "mph", d: 0 },
+  elev: { f: v => metric() ? v : v / 0.3048, u: () => metric() ? "m" : "ft", d: 0 },
+  dist: { f: v => metric() ? v : v / 1.609344, u: () => metric() ? "km" : "mi", d: 0 },
+};
+function num(kind, v, { sign = false, unit = true } = {}) {
+  const k = U[kind], d = typeof k.d === "function" ? k.d() : k.d;
+  let n = +k.f(v).toFixed(d);
+  if (Object.is(n, -0)) n = 0;
+  return `${sign && n > 0 ? "+" : ""}${n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }).replace("-", "−")}${unit ? ` ${k.u()}` : ""}`;
+}
+const nodata = '<span class="nd">no data</span>';
+
+// ---- official forecast ----
+function sourceState(s) {
+  if (!s?.fetched_at) return `<div class="alert"><strong>Not available.</strong> ${esc(s?.error || "Never fetched.")}</div>`;
+  if (older(s.fetched_at, s.stale_hours)) return `<div class="alert"><strong>Out of date.</strong> Last checked ${esc(ago(s.fetched_at))}.${s.error ? ` The latest attempt failed (${esc(s.error)}).` : ""}</div>`;
+  if (s.error) return `<div class="alert">The latest update failed (${esc(s.error)}). Showing what was fetched ${esc(ago(s.fetched_at))}.</div>`;
+  return "";
+}
+function bound(e) {
+  const lo = e?.lowerBound, hi = e?.upperBound;
+  const side = v => v === "treeline" ? "treeline" : num("elev", +v);
+  return lo && hi ? `${side(lo)} to ${side(hi)}` : lo ? `above ${side(lo)}` : hi ? `below ${side(hi)}` : "";
+}
+function forecastHtml(doc) {
+  const s = doc.sources.forecast, d = s.data, tz = doc.timezone, off = doc.official;
+  const head = `<p class="kicker">Official avalanche forecast</p><h2>${link(off.url, off.name)}</h2>`;
+  if (d?.kind === "link") return `${head}<div class="alert">${esc(d.reason)} ${link(d.url, "Read today's forecast on their site")}.</div>`;
+  const all = ratings(doc);
+  if (!d) return `${head}${sourceState(s)}`;
+  const expired = all.some(r => r.expired)
+    ? `<div class="alert"><strong>This forecast has expired.</strong> Do not plan from it. ${link(off.url, "Read the current one at the source")}.</div>` : "";
+  let body;
+  if (d.kind === "avalanche_org") {
+    body = all.map((r, i) => `<div class="zone"><div>
+        <h3>${esc(r.zone)}</h3><div class="meta">${Math.round(r.share * 100)}% of this map</div>${chip(r)}</div>
+      <div><p class="advice">${esc(d.zones[i].travel_advice)}</p>
+        ${d.zones[i].warning ? `<p class="flag">A special avalanche product is in effect. Read it at the source.</p>` : ""}
+        <p class="meta">${r.from ? `Published for ${esc(time(r.from, tz))} to ${esc(time(r.until, tz))}.` : "The center publishes no dates for this zone."}
+          ${r.offSeason ? "Marked off-season by the center." : ""}
+          ${link(r.url, "Full forecast: ratings by elevation, avalanche problems and discussion")}.</p></div></div>`).join("");
+  } else {
+    // Problems that share one text are published as a group; show the text once.
+    const groups = new Map();
+    for (const p of d.problems) {
+      const k = `${p.comment}|${p.core_zone}`;
+      if (!groups.has(k)) groups.set(k, { ...p, types: [] });
+      groups.get(k).types.push(words(p.type));
+    }
+    const text = (title, t) => t ? `<h3>${title}</h3><p>${esc(t)}</p>` : "";
+    body = `<div class="zone"><div><h3>${esc(d.zone)}</h3>${all.map(r => `${chip(r)} <div class="meta">${esc([bound(r.elevation), r.period === "all_day" ? "" : words(r.period)].filter(Boolean).join(", "))}</div>`).join("")}
+        <p class="meta">Valid ${esc(time(d.valid_from, tz))} to ${esc(time(d.valid_until, tz))}.${d.next_update ? ` Next update ${esc(time(d.next_update, tz))}.` : ""}</p></div>
+      <div>${[...groups.values()].map(p => `<div class="problem"><h3>${esc(p.types.join(", "))}</h3>
+          <p class="meta">${esc(p.core_zone || [p.aspects.join(", "), bound(p.elevation)].filter(Boolean).join(", "))}</p><p>${esc(p.comment)}</p></div>`).join("")}
+        ${text("Snowpack", d.snowpack)}${text("Weather in the bulletin", d.weather_forecast)}${text("Tendency", d.tendency.join("\n"))}
+        <p class="meta">${link(d.url, "Full bulletin at the SLF")}. It covers the Swiss side only, not Cervinia.</p></div></div>`;
+  }
+  return `${head}${sourceState(s)}${expired}${body}<p class="meta">Shown word for word as published. Checked ${esc(ago(s.fetched_at))}.</p>`;
+}
+
+// ---- snow stations ----
+function spark(rows, col, gapH) {
+  const pts = rows.filter(r => r[col] !== null).map(r => [Date.parse(r[F.at]), r[col]]);
+  if (pts.length < 3) return "";
+  const x0 = Date.parse(rows[0][0]), x1 = Date.parse(rows.at(-1)[0]);
+  let lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1]));
+  const pad = Math.max((hi - lo) * .1, 5); lo -= pad; hi += pad;
+  const X = t => (t - x0) / (x1 - x0) * 190, Y = v => 42 - (v - lo) / (hi - lo) * 40;
+  return `<svg class="spark" viewBox="0 0 190 44" role="img" aria-label="Snow depth over five days, from ${num("depth", pts[0][1])} to ${num("depth", pts.at(-1)[1])}">
+    <path d="${linePath(pts.map(([t, v]) => [X(t), Y(v), t]), gapH)}" fill="none" stroke="var(--data)" stroke-width="2"/>
+    <circle cx="${X(pts.at(-1)[0])}" cy="${Y(pts.at(-1)[1])}" r="4" fill="var(--data)" stroke="var(--bg)" stroke-width="2"/></svg>`;
+}
+// Break the line where readings are missing for longer than gapH hours, never bridge it.
+function linePath(p, gapH) {
+  return p.map(([x, y, t], i) => `${i && t - p[i - 1][2] <= gapH * 36e5 ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join("");
+}
+function stationsHtml(doc) {
+  const s = doc.sources.stations, tz = doc.timezone;
+  const head = `<p class="kicker">Snow stations</p><h2>Measured on the ground</h2>`;
+  if (!s.data) return head + sourceState(s);
+  const cell = (st, key, kind, extra = "") => {
+    const v = st.latest[key];
+    if (!v) return `<td>${nodata}</td>`;
+    const late = older(v.at, st.manual ? 30 : s.stale_hours);
+    return `<td>${num(kind, v.value)}${extra}${late ? `<small><span class="flag">old: ${esc(ago(v.at))}</span></small>` : ""}</td>`;
+  };
+  const rows = s.data.stations.map(st => {
+    const w = st.latest.wind_kmh, g = st.latest.gust_kmh, dir = st.latest.wind_dir;
+    const ex = `${dir && w ? ` ${compass(dir.value)}` : ""}${g ? `<small>gusts ${num("wind", g.value)}</small>` : ""}`;
+    const change = h => { const v = st.depth_change_cm[h]; return `<td>${v === null ? nodata : num("depth", v, { sign: true })}</td>`; };
+    return `<tr><td>${link(st.url, st.name)}<small>${num("elev", st.elevation_m)} · ${esc(st.network)}${st.distance_km ? ` · ${st.distance_km < 1 ? "just" : num("dist", st.distance_km)} outside the map` : ""}</small>
+        <small>${st.observed_at ? `${esc(time(st.observed_at, tz))}` : "no readings in five days"}</small></td>
+      ${cell(st, "depth_cm", "depth", st.erratic_depth ? '<small><span class="flag">erratic sensor</span></small>' : "")}${change(24)}${change(48)}${change(72)}
+      <td>${st.new_snow_24h ? `${num("depth", st.new_snow_24h.value)}<small>${esc(ago(st.new_snow_24h.at))}</small>` : nodata}</td>
+      ${cell(st, "temp_c", "temp")}${cell(st, "wind_kmh", "wind", ex)}<td>${spark(st.series, F.depth, st.manual ? 30 : 4) || nodata}</td></tr>`;
+  }).join("");
+  const windy = s.data.stations.some(st => st.latest.wind_kmh);
+  return `${head}${sourceState(s)}<div class="scroll"><table><thead><tr><th>Station</th><th>Snow depth</th><th>Change<br>24 h</th><th>48 h</th><th>72 h</th><th>New snow<br>24 h</th><th>Air</th><th>Wind</th><th>Depth, 5 days</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="meta">Change is the difference between two depth readings. New snow settles and blows away, so more may have fallen than the change shows.
+      New snow is given only where the network publishes it. Readings are raw and can contain sensor errors; no change is given for a sensor whose depth jumps erratically.${windy ? "" : " None of these stations report wind."}</p>`;
+}
+
+// ---- weather ----
+function panel(title, rows, tz, { cols, kind, bars = false, zero = false }) {
+  const all = rows.flatMap(r => cols.map(c => r[c.i])).filter(v => v !== null);
+  if (!all.length) return `<div class="panel"><h3>${title}</h3><p class="meta">${nodata} from this forecast.</p></div>`;
+  const k = U[kind], WID = 1100, H = 150, L = 46, B = 24, T = 8;
+  const val = v => k.f(v);
+  let lo = Math.min(...all.map(val)), hi = Math.max(...all.map(val));
+  if (zero) lo = 0;
+  if (hi - lo < 1e-9) hi = lo + 1;
+  if (!zero) { const p = (hi - lo) * .1; lo -= p; hi += p; }
+  const step = [.01, .02, .05, .1, .2, .5, 1, 2, 5, 10, 20, 50, 100].find(s => (hi - lo) / s <= 4) || 200;
+  if (zero) hi = Math.ceil(hi / step) * step;
+  const t0 = Date.parse(rows[0][0]), t1 = Date.parse(rows.at(-1)[0]) + (bars ? 36e5 : 0);
+  const X = t => L + (t - t0) / (t1 - t0) * (WID - L - 4), Y = v => H - B - (v - lo) / (hi - lo) * (H - B - T);
+  let g = "";
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step)
+    g += `<line x1="${L}" x2="${WID}" y1="${Y(v)}" y2="${Y(v)}" stroke="#24221f"/><text class="axis" x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${+v.toFixed(2)}</text>`;
+  const hourOf = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hourCycle: "h23" });
+  const day = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", day: "numeric" });
+  for (const r of rows) {
+    const t = Date.parse(r[0]);
+    if (+hourOf.format(t) === 0) g += `<line x1="${X(t)}" x2="${X(t)}" y1="${T}" y2="${H - B}" stroke="#45413a"/>${X(t) < WID - 60 ? `<text class="axis" x="${X(t) + 5}" y="${H - 6}">${esc(day.format(t))}</text>` : ""}`;
+  }
+  if (bars) {
+    const bw = Math.max(2, (WID - L) / rows.length - 2);
+    for (const r of rows) if (r[cols[0].i] > 0) { const y = Y(val(r[cols[0].i])); g += `<rect x="${X(Date.parse(r[0])) + 1}" y="${y}" width="${bw}" height="${Math.max(1, H - B - y)}" rx="1.5" fill="var(--data)"/>`; }
+  } else for (const c of [...cols].reverse()) {
+    const p = rows.filter(r => r[c.i] !== null).map(r => [X(Date.parse(r[0])), Y(val(r[c.i])), Date.parse(r[0])]);
+    g += `<path d="${linePath(p, 6)}" fill="none" stroke="${c.color}" stroke-width="2" ${c.dash ? 'stroke-dasharray="5 4"' : ""}/>`;
+  }
+  const legend = cols.length > 1 && cols.every(c => rows.some(r => r[c.i] !== null))
+    ? cols.map(c => `<svg width="26" height="8" style="display:inline;vertical-align:middle"><line x1="0" x2="26" y1="4" y2="4" stroke="${c.color}" stroke-width="2" ${c.dash ? 'stroke-dasharray="5 4"' : ""}/></svg> ${c.name}`).join(" &nbsp; ") : "";
+  return `<div class="panel"><h3>${title}, ${k.u()}</h3><div class="meta">${legend}</div>
+    <div class="scroll"><div class="plot" style="min-width:900px" data-kind="${kind}" data-cols="${cols.map(c => `${c.i}:${c.name}`).join(",")}" data-l="${L / WID}" data-r="${4 / WID}" data-t0="${t0}" data-t1="${t1}">
+      <svg viewBox="0 0 ${WID} ${H}" role="img" aria-label="${title}, next 72 hours">${g}<line class="cross" y1="${T}" y2="${H - B}" stroke="var(--gold)" visibility="hidden"/></svg><div class="tip"></div></div></div></div>`;
+}
+function weatherHtml(doc) {
+  const s = doc.sources.weather, tz = doc.timezone;
+  const head = `<p class="kicker">Mountain weather</p><h2>The next three days</h2>`;
+  if (!s.data) return head + sourceState(s);
+  const pts = s.data.points, p = pts[point] || pts[0];
+  // Hours already past are dropped here, so an old file runs out instead of posing as new.
+  const rows = p.hourly.filter(r => Date.parse(r[0]) > Date.now() - 36e5);
+  const pick = `<div class="controls" style="margin:18px 0"><label>Place <select id="point">${pts.map((q, i) => `<option value="${i}" ${q === p ? "selected" : ""}>${esc(q.name)}, ${num("elev", q.elevation_m)}</option>`).join("")}</select></label></div>`;
+  if (rows.length < 6) return `${head}${sourceState(s)}${pick}<div class="alert">This forecast has run out. ${link(p.url, "See the current one")}.</div>`;
+  const snow = rows.some(r => r[W.snow] !== null), key = snow ? "snow_total_cm" : "precip_total_mm";
+  const fresh = Date.parse(p.hourly[0][0]) > Date.now() - 3 * 36e5;
+  const tot = fresh ? `<div class="totals">${[24, 48, 72].map(h => `<div><b>${p[key][h] === null ? nodata : num(snow ? "snow" : "water", p[key][h])}</b><span>${snow ? "snow" : "rain and snow, as water,"} in ${h} h</span></div>`).join("")}</div>` : "";
+  return `${head}${sourceState(s)}${pick}
+    ${older(p.issued, s.stale_hours) ? `<div class="alert">Issued ${esc(ago(p.issued))}: this forecast is old.</div>` : ""}${tot}
+    ${panel("Temperature", rows, tz, { cols: [{ i: W.temp, name: "temperature", color: "var(--data)" }], kind: "temp" })}
+    ${panel("Wind", rows, tz, { cols: [{ i: W.wind, name: "wind", color: "var(--data)" }, { i: W.gust, name: "gusts", color: "var(--gold)", dash: true }], kind: "wind", zero: true })}
+    ${snow ? panel("Snowfall per hour", rows, tz, { cols: [{ i: W.snow, name: "snow", color: "var(--data)" }], kind: "snow", bars: true, zero: true })
+      : panel("Rain and snow per hour, as water", rows, tz, { cols: [{ i: W.precip, name: "water", color: "var(--data)" }], kind: "water", bars: true, zero: true })}
+    ${p.periods.length && !older(p.issued, s.stale_hours) ? `<div class="periods">${p.periods.map(q => `<div><h3>${esc(q.name)}</h3><p>${esc(q.text)}</p></div>`).join("")}</div>` : ""}
+    <p class="meta">Issued ${esc(time(p.issued, tz))}. ${link(p.url, "Forecast at the source")}. ${s.data.provider === "nws"
+      ? "Forecast for a grid cell a few kilometres wide at the elevation shown. Amounts over several hours are spread evenly; the written forecast is the weather service's own text."
+      : "Model forecast adjusted to the elevation shown. It gives no snow depth and, here, no gusts."} Exposed ridges can be much windier.</p>`;
+}
+function hookPlots(doc) {
+  const s = doc.sources.weather; if (!s.data) return;
+  const p = s.data.points[point] || s.data.points[0];
+  document.querySelectorAll(".plot").forEach(el => {
+    const d = el.dataset, tip = el.querySelector(".tip"), cross = el.querySelector(".cross");
+    const cols = d.cols.split(",").map(c => c.split(":"));
+    const hide = () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); };
+    el.addEventListener("pointerleave", hide);
+    el.addEventListener("pointermove", e => {
+      const b = el.getBoundingClientRect(), f = ((e.clientX - b.left) / b.width - d.l) / (1 - d.l - d.r);
+      if (f < 0 || f > 1) return hide();
+      const t = +d.t0 + f * (d.t1 - d.t0);
+      const near = p.hourly.filter(r => cols.some(c => r[c[0]] !== null) && Date.parse(r[0]) >= +d.t0);
+      const r = near.reduce((a, c) => Math.abs(Date.parse(c[0]) - t) < Math.abs(Date.parse(a[0]) - t) ? c : a, near[0]);
+      const x = +d.l + (Date.parse(r[0]) - d.t0) / (d.t1 - d.t0) * (1 - d.l - d.r);
+      cross.setAttribute("x1", x * 1100); cross.setAttribute("x2", x * 1100); cross.setAttribute("visibility", "visible");
+      const dir = d.kind === "wind" && r[W.dir] !== null ? ` from ${compass(r[W.dir])}` : "";
+      tip.innerHTML = `${esc(time(r[0], doc.timezone))}<br>${cols.filter(c => r[c[0]] !== null).map(c => `${esc(c[1])} ${num(d.kind, r[c[0]])}`).join(", ")}${dir}`;
+      tip.style.display = "block";
+      tip.style.left = `${Math.min(Math.max(0, x * b.width + 12), b.width - tip.offsetWidth)}px`; tip.style.top = "0";
+    });
+  });
+}
+
+// ---- page ----
+function render() {
+  const doc = docs.get(current), main = document.getElementById("main");
+  document.querySelectorAll("#regions a").forEach(a => a.dataset.region === current ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  document.getElementById("toExplorer").href = Aspect.explorerUrl(current);
+  if (!doc || doc instanceof Error) {
+    main.innerHTML = `<div class="alert"><strong>No conditions for this region yet.</strong> Run the conditions refresh, then reload.</div>`; return;
+  }
+  document.title = `${doc.title} conditions · Aspect`;
+  main.innerHTML = `<header class="top"><h1>${esc(doc.title)}</h1><div class="controls" role="group" aria-label="Units">
+      <button data-u="metric" aria-pressed="${metric()}">Metric</button><button data-u="imperial" aria-pressed="${!metric()}">Imperial</button></div></header>
+    <section id="forecast">${forecastHtml(doc)}</section>
+    <section id="stations">${stationsHtml(doc)}</section>
+    <section id="weather">${weatherHtml(doc)}</section>
+    <section id="observations"><p class="kicker">Field observations</p><h2>What others are seeing</h2>
+      <p class="meta">Reports from skiers and forecasters stay on the publishers' own sites.</p>
+      ${doc.observations.map(o => `<p class="advice">${link(o.url, o.name)}</p>`).join("")}</section>`;
+  main.querySelectorAll("[data-u]").forEach(b => b.addEventListener("click", () => { units = b.dataset.u; localStorageSet(units); render(); }));
+  main.querySelector("#point")?.addEventListener("change", e => {
+    point = +e.target.value; render(); document.getElementById("point").focus();
+  });
+  hookPlots(doc);
+  const at = Object.values(doc.sources).flatMap(s => s?.attribution || []);
+  document.getElementById("sources").innerHTML = `Data: ${[...new Map(at.map(a => [a.name, a])).values()].map(a => link(a.url, a.name)).join("; ")}.`;
+}
+function localStorageSet(v) { try { localStorage.setItem("aspect-units", v); } catch { /* private mode */ } }
+function saved() { try { return localStorage.getItem("aspect-units"); } catch { return null; } }
+function choose() {
+  const want = decodeURIComponent(location.hash.slice(1));
+  const next = REGIONS.includes(want) ? want : REGIONS[0];
+  if (next !== current) point = 0;
+  current = next;
+  const doc = docs.get(current);
+  units = saved() || (doc && !(doc instanceof Error) ? doc.units : "metric");
+  render();
+}
+function strip() {
+  document.getElementById("regions").innerHTML = REGIONS.map(name => {
+    const doc = docs.get(name), ok = doc && !(doc instanceof Error);
+    const seen = ok ? [...new Map(ratings(doc).map(r => [r.danger + r.expired, r])).values()] : [];
+    const state = seen.length ? seen.map(chip).join(" ") : `<span class="none">${ok && doc.sources.forecast.data?.kind === "link" ? "rating at the source" : "no rating loaded"}</span>`;
+    return `<a href="#${name}" data-region="${name}"><strong>${esc(ok ? doc.title : words(name))}</strong>${state}</a>`;
+  }).join("");
+}
+async function refresh() {
+  await Promise.all(REGIONS.map(r => Aspect.load(r).then(d => docs.set(r, d), e => { if (!docs.has(r)) docs.set(r, e); })));
+  strip(); choose();
+}
+addEventListener("hashchange", choose);
+refresh();
+// Re-read every ten minutes: picks up new data, and re-judges the age of what is on screen.
+setInterval(refresh, 10 * 60e3);
+}
+</script>
+</body>
+</html>

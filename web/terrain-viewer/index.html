@@ -55,6 +55,7 @@
   table.kv td { padding: 1px 6px 1px 0; vertical-align: top; }
   table.kv td:first-child { color: #a3a6aa; }
 </style>
+<script src="../conditions/conditions.js" data-data="../../conditions/" data-page="../conditions/#" data-explorer="../terrain-viewer/?tiles=/tiles/"></script>
 </head>
 <body>
 <div id="map"></div>
@@ -305,6 +306,10 @@ chooseBase().then(b => {
     a.textContent = manifest.forecast.name || manifest.forecast.url;
     document.getElementById("forecast").replaceChildren(a);
   }
+  const regionName = base.replace(/\/$/, "").split("/").pop();
+  Aspect.load(regionName).then(doc => {
+    document.getElementById("forecast").innerHTML = `<br>${Aspect.summary(doc)}<br><a href="${esc(Aspect.pageUrl(regionName))}">Forecast, snow and weather</a>`;
+  }).catch(() => {});  // no conditions file: the plain forecast link stays
   regionPicker();
   if (manifest.bundled) document.getElementById("home").hidden = false;
   const explore = manifest.explore || {};

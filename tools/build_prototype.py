@@ -17,14 +17,14 @@ from __future__ import annotations
 
 import argparse
 import base64
-import functools
-import http.server
 import json
 import shutil
 import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
+
+from conditions_ingest.run import load_regions, serve
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_BUNDLE = 28 * 1024 * 1024  # characters per part: under common 32 MiB per-file upload limits
@@ -100,14 +100,40 @@ def region_summary(name: str, manifest: dict[str, Any], data_root: Path) -> dict
     return info
 
 
+# How pages find each other: (path in the repository, path in the packaged folder).
+PAGE_LINKS = (
+    ('src="../conditions/conditions.js"', 'src="conditions.js"'),
+    ('data-data="../../conditions/"', 'data-data="conditions/"'),
+    ('data-page="../conditions/#"', 'data-page="conditions.html#"'),
+    ('data-explorer="../terrain-viewer/?tiles=/tiles/"', 'data-explorer="explore.html#"'),
+    ('href="../conditions/"', 'href="conditions.html"'),
+    ('href="../home/"', 'href="index.html"'),
+)
+
+
+def copy_page(src: Path, dst: Path) -> None:
+    text = src.read_text(encoding="utf-8")
+    for repo, packaged in PAGE_LINKS:
+        text = text.replace(repo, packaged)
+    dst.write_text(text, encoding="utf-8")
+
+
+def copy_pages(out: Path) -> None:
+    """Home page first, the explorer and the conditions page beside it."""
+    copy_page(ROOT / "web/home/index.html", out / "index.html")
+    copy_page(ROOT / "web/terrain-viewer/index.html", out / "explore.html")
+    copy_page(ROOT / "web/conditions/index.html", out / "conditions.html")
+    shutil.copy(ROOT / "web/conditions/conditions.js", out / "conditions.js")
+    if (ROOT / "conditions").is_dir():
+        shutil.copytree(ROOT / "conditions", out / "conditions", dirs_exist_ok=True)
+
+
 def build(tiles: Path, out: Path, data_root: Path = ROOT / "data" / "regions") -> None:
     if out.exists():
         shutil.rmtree(out)
     (out / "tiles").mkdir(parents=True)
-    # home page first, explorer beside it
-    shutil.copy(ROOT / "web/home/index.html", out / "index.html")
+    copy_pages(out)
     shutil.copytree(ROOT / "web/home/img", out / "img")
-    shutil.copy(ROOT / "web/terrain-viewer/index.html", out / "explore.html")
     (out / "glyphs.json").write_text(json.dumps(glyphs(data_root.parent / "glyphs")))
     index = json.loads((tiles / "index.json").read_text())
     built = []
@@ -143,14 +169,16 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--tiles", type=Path, default=ROOT / "tiles")
     ap.add_argument("--out", type=Path, default=ROOT / "dist" / "prototype")
-    ap.add_argument("--serve", action="store_true", help="serve on http://localhost:8000/")
+    ap.add_argument(
+        "--serve",
+        action="store_true",
+        help="serve on http://localhost:8000/ and keep conditions fresh",
+    )
     ap.add_argument("--port", type=int, default=8000)
     a = ap.parse_args()
     build(a.tiles, a.out)
     if a.serve:
-        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(a.out))
-        print(f"open http://localhost:{a.port}/  (Ctrl+C to stop)")
-        http.server.ThreadingHTTPServer(("127.0.0.1", a.port), handler).serve_forever()
+        serve(a.out, a.port, a.out / "conditions", load_regions(), "")
 
 
 if __name__ == "__main__":
