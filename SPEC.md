@@ -248,8 +248,8 @@ Each ends with passing tests, a commit, and a push. Milestones 1–7 form a comp
 - [ ] 6. Tour planner: route drawing, GPX, profiles, slope and exposure along the route, time estimates, saving and sharing.
 - [ ] 7. Wind-loading visualizer with clear labeling.
 - [ ] 8. Trip report search: permitted ingestion, NLP extraction, hybrid search, map results, evaluation set.
-- [ ] 9. Offline-first mobile app: region downloads, GPS, track recording, offline queue and sync.
-- [ ] 10. Observation reporting: feature-flagged, offline-capable, forecaster review and export.
+- 9. Removed by the owner on 2026-12-23 (was: offline-first mobile app).
+- [ ] 10. Observation reporting: feature-flagged, forecaster review and export.
 - [ ] 11. Deployment and monitoring: production hosting, CDN tiles, ingestion alerts, analytics (privacy-respecting), feedback channel.
 - [ ] 12. Polish: README with demo GIF, architecture diagram, results tables, and final review.
 

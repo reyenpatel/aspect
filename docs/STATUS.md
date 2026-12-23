@@ -1,6 +1,6 @@
 # Status and handoff
 
-Last updated 2026-12-19. Read this first, then SPEC.md, docs/REGIONS.md, docs/DATA_SOURCES.md and docs/decisions/.
+Last updated 2026-12-23. Read this first, then SPEC.md, docs/REGIONS.md, docs/DATA_SOURCES.md and docs/decisions/.
 
 ## Where things are
 
@@ -27,7 +27,11 @@ Last updated 2026-12-19. Read this first, then SPEC.md, docs/REGIONS.md, docs/DA
   context terrain); class edges drawn as smooth curves, not pixel steps; OpenStreetMap place names,
   ski lifts and runs on the map, and the click popup names the nearest landmark and lift. Runs are
   dotted white, not piste colours, because blue/red/orange already mean ATES classes.
-- Next: milestone 5 (conditions hub).
+- Milestone 5 (conditions hub, 2026-12-23): built, except observations. `conditions_ingest` refreshes official
+  forecasts, snow stations and weather for all four regions into `conditions/`; `web/conditions/` shows them, and
+  the home page and explorer show the official rating. See docs/DESIGN.md and decision 0005.
+  Observations are links to the publishers only: no source found so far clearly allows collection.
+- Next: milestone 6 (tour planner). Milestone 9 (offline mobile app) is removed.
 
 ## Owner decisions (override SPEC.md where they conflict)
 
@@ -35,8 +39,8 @@ Last updated 2026-12-19. Read this first, then SPEC.md, docs/REGIONS.md, docs/DA
 2. **Repos:** new public repo reyenpatel/aspect. reyenpatel/Prediction-Desk is a separate project; leave it untouched.
 3. **No outreach to organizations.** Use only publicly available online data. No partner center, no emailed
    permission requests. (Affects Safety principle 6 expert review and Feature 7; see open items.)
-4. **Region:** any major region or resort area; the Cottonwood Canyons alone are too narrow. Final pick still
-   to confirm. Recommendation from docs/REGIONS.md: the Central Wasatch (UAC Salt Lake zone).
+4. **Regions** (2026-12-23): there is no main region. Central Wasatch, Vail, Whistler and Zermatt are equally
+   important; features should cover all four, or say plainly what a region lacks.
 5. **Validation (decision 0003):** validate against the published expert consensus maps for Bow Summit and
    Connaught Creek, Canada (OSF zxjw5). If our model agrees well there, **for project purposes we assume the
    same accuracy holds in our US region**, stated as an assumption wherever the numbers appear.
@@ -46,6 +50,9 @@ Last updated 2026-12-19. Read this first, then SPEC.md, docs/REGIONS.md, docs/DA
    the safety lint applies only to text we write. Pending the owner's confirmation (docs/SAFETY.md).
 8. **Private use, not production** (2026-12-19). Build for the owner's own use; production-only concerns
    (e.g. a commercial base-map provider for heavy traffic) are out of scope. openstreetmap.org tiles stay.
+9. **Show avalanche.org forecasts** (2026-12-23), although the site publishes no terms of use.
+10. **No offline app** (2026-12-23): SPEC.md milestone 9 and Feature 6 are dropped, and with them the offline
+    parts of other features. Later milestones keep their numbers.
 
 ## How to resume in a new session
 
@@ -56,7 +63,8 @@ uv run python -m terrain_pipeline.osf_validation   # re-downloads the OSF valida
 uv run python -m terrain_pipeline.osf_experiment --canopy meta --params pipeline/params/ates_v1.json
 uv run python -m terrain_pipeline.run              # Central Wasatch rasters + tiles (~2 min)
 uv run python -m terrain_pipeline.run --region pipeline/regions/vail.toml   # also whistler, zermatt
-python -m http.server   # then open /web/terrain-viewer/?tiles=/tiles/central_wasatch
+uv run python -m conditions_ingest.run --serve     # refresh conditions on schedule and serve the repo;
+                                                   # open /web/conditions/ or /web/terrain-viewer/?tiles=/tiles/vail
 ```
 
 ## Open items
@@ -65,7 +73,9 @@ python -m http.server   # then open /web/terrain-viewer/?tiles=/tiles/central_wa
   expert maps (or the owner's own field checks in the Wasatch) would be the next accuracy step.
 - Terrain-trap flags are computed but not displayed or validated.
 
-- avalanche.org publishes no terms of use; with no outreach, the owner decides whether to display its feed.
+- Observations: CAIC and Avalanche Canada forbid collection; the Utah Avalanche Center's terms are unclear
+  (docs/DATA_SOURCES.md). Owner to decide whether to list Utah's.
+- No wind readings in the Wasatch, Vail or Whistler: the open station networks there have no working wind sensor.
 - Avalanche Canada's terms forbid reproduction without written consent, so its forecasts are not used.
 - Safety principle 6 (expert review before launch) conflicts with "no outreach": the product must not be
   promoted publicly until the owner resolves this.
