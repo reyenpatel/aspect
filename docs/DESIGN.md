@@ -1,14 +1,13 @@
 # Design
 
-Status: milestones 3 (terrain pipeline) and 4 (exposure classification) built. Sections fill in as milestones land.
+Status: milestones 3 (terrain pipeline), 4 (exposure classification) and 5 (conditions hub) built. Sections fill in as milestones land.
 
 ## Architecture
 
 ```
 Offline pipeline (batch)      elevation + forest ──> terrain analysis ──> exposure classes ──> tiles ──> object storage / CDN
-Ingestion (scheduled)         forecasts, stations, weather, reports ──> validate + timestamp ──> PostGIS / search index
-Serving                       web + mobile ──> API ──> PostGIS, search, route analysis;  tiles straight from the CDN
-Mobile offline                downloaded regions + local DB ──> sync queue ──> API when back online
+Ingestion (scheduled)         forecasts, stations, weather ──> validate + timestamp ──> conditions/<region>.json
+Serving                       web ──> API ──> PostGIS, search, route analysis;  tiles straight from the CDN
 ```
 
 Terrain processing is separate from serving: apps read only finished tiles. Every pipeline run is
@@ -20,7 +19,6 @@ reproducible from a config and records its input data versions.
 | `ingestion/` | `conditions_ingest` | 5 |
 | `api/` | `planner_api` | 5–6 |
 | `web/` | Next.js + MapLibre | 3+ |
-| `mobile/` | Expo | 9 |
 | `tools/` | `safety_lint.py` | 1 |
 
 ## Terrain pipeline (milestone 3)
@@ -68,6 +66,32 @@ Decision 0004 explains the choices.
    the viewer; no validation data exists for them.
 
 Validation: `terrain_pipeline.osf_experiment` scores against the OSF expert maps (docs/RESULTS.md).
+
+## Conditions hub (milestone 5)
+
+`uv run python -m conditions_ingest.run` refreshes all regions once; `--serve` keeps refreshing and serves the
+pages. Per-region settings are in the `[conditions]` table of `pipeline/regions/*.toml`. Decision 0005 explains
+the storage choice.
+
+| | Central Wasatch | Vail | Whistler | Zermatt |
+|---|---|---|---|---|
+| Forecast | avalanche.org (UAC) | avalanche.org (CAIC) | link only (terms) | SLF bulletin |
+| Snow stations | 7 SNOTEL | 5 SNOTEL | 2 BC stations, both outside the map | 4 IMIS and 1 observer |
+| Measured wind | none | none | none | yes |
+| Weather | NWS, with snowfall | NWS, with snowfall | MET Norway, water only | MET Norway, water only |
+| Observations | link | link | link | link |
+
+- `fetch.py`: retries with backoff, `Retry-After`, spacing per host, one download per feed per cycle.
+- `forecasts.py`: finds the zones under the map by sampling 24 x 24 points against the published polygons (CAIC
+  redraws its zones daily, so ids can't be fixed). A map with no matching zone is an error, not a blank.
+- `stations.py`: common metric/UTC shape; each value keeps its own time; depth change over 24/48/72 h.
+- `weather.py`: 72 hourly rows per named place. NWS totals over an interval are spread evenly over its hours.
+- `run.py`: schedule (forecast and stations hourly, weather every 2 h, failed sources after 10 min), atomic
+  writes, last good data kept on failure.
+- `web/conditions/conditions.js`: shared by all pages; draws ratings and judges age at viewing time.
+
+avalanche.org gives one overall rating per zone. Ratings by elevation, avalanche problems and the discussion
+are only on the center's page, which every rating links to.
 
 ## Known limitations
 
