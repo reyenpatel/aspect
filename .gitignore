@@ -4,6 +4,7 @@
 /tiles/
 /runs/
 /logs/
+/conditions/
 # secrets
 .env
 *.pem

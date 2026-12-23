@@ -16,3 +16,30 @@ limitations = [
 [forecast]
 name = "Avalanche Canada, Sea to Sky"
 url = "https://avalanche.ca/map"
+
+[conditions]
+timezone = "America/Vancouver"
+units = "metric"
+
+[conditions.forecast]
+source = "link"
+reason = "Avalanche Canada does not allow its forecasts to be copied without written consent, so the danger rating is not shown here."
+
+[[conditions.stations]]
+network = "bc_asws"
+sites = [
+    { id = "3A20P", name = "Callaghan Creek", elevation_m = 1017, lat = 50.1371, lon = -123.1029 },
+    { id = "3A25P", name = "Squamish River Upper", elevation_m = 1360, lat = 50.1543, lon = -123.4361 },
+]
+
+[conditions.weather]
+provider = "metno"
+points = [
+    { name = "Whistler Peak", lat = 50.0596, lon = -122.9576, elevation_m = 2182 },
+    { name = "Spearhead Range", lat = 50.0800, lon = -122.8500, elevation_m = 2300 },
+    { name = "Whistler Village", lat = 50.1150, lon = -122.9550, elevation_m = 670 },
+]
+
+[[conditions.observations]]
+name = "Avalanche Canada, Mountain Information Network"
+url = "https://avalanche.ca/mountain-information-network"
