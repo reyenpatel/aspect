@@ -22,7 +22,7 @@ from typing import Any
 
 import numpy as np
 
-from terrain_pipeline import explore, grid, labels, model, render, sources, terrain, tiling
+from terrain_pipeline import explore, grid, labels, model, render, sources, terrain, tiling, wind
 from terrain_pipeline.grid import Grid
 
 LIMITATIONS_COMMON = [
@@ -139,7 +139,8 @@ def run(
     dem, canopy = fetch_inputs(region, out, log)
     # Gaps in the region DEM (e.g. across a border) are filled from coarser open elevation tiles,
     # so the whole region is rated rather than left blank; the share is recorded as a limitation.
-    dem, gap_share = explore.fill_dem_gaps(dem, explore.context_fetcher(out / "context_terrain"))
+    fetch_context = explore.context_fetcher(out / "context_terrain")
+    dem, gap_share = explore.fill_dem_gaps(dem, fetch_context)
     log["dem_gap_filled_share"] = round(gap_share, 4)
     valid = ~np.isnan(dem.data)
     log["area_km2"] = round(float(valid.sum()) * dem.cell_area / 1e6, 1)
@@ -185,6 +186,11 @@ def run(
     t = time.perf_counter()
     tile_stats.update(explore_products(dem, res, trap, params, out, tdir, zooms, region.bbox))
     log["timings_s"]["explore"] = round(time.perf_counter() - t, 1)
+
+    t = time.perf_counter()
+    wind_info, wind_cell = wind.products(dem, canopy, fetch_context, params.exposure, tdir)
+    log["timings_s"]["wind"] = round(time.perf_counter() - t, 1)
+    tile_stats["wind"] = {k: wind_info[k] for k in ("bytes", "no_data_share")}
     log["tiles"] = tile_stats
     log["finished_at"] = datetime.now(UTC).isoformat(timespec="seconds")
 
@@ -193,6 +199,9 @@ def run(
         region, dem_src, zooms, date, log["git_commit"], gap_share, tile_stats.pop("terrain_edge")
     )
     manifest["explore"]["relief"] = explore.relief_stops(dem)
+    manifest["explore"]["wind"] = wind.manifest_entry(
+        wind_info, dem_src.title, date, region_limitations(region, dem_src, gap_share), wind_cell
+    )
     tdir.mkdir(parents=True, exist_ok=True)
     (tdir / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
     (out / "run.json").write_text(json.dumps(log, indent=2))
@@ -253,7 +262,7 @@ def explore_products(
         stats["labels"] = {"labels": len(lab["features"]),
                            "bytes": explore.write_json(tdir / "labels.geojson", lab)}  # fmt: skip
     except (OSError, ValueError) as err:  # names are a convenience: never fail the run for them
-        print(f"labels skipped: {err}")
+        print(f"labels not refreshed, keeping any earlier ones: {err}")
     stats["zones"] = {
         "zones": len(zones["features"]),
         "bytes": explore.write_json(tdir / "zones.geojson", zones),
@@ -282,6 +291,14 @@ def gap_limitation(share: float) -> str:
     )
 
 
+def region_limitations(
+    region: sources.Region, dem_src: sources.DemSource, gap_share: float
+) -> list[str]:
+    """What the elevation data and the place itself limit, whatever the layer."""
+    gaps = [gap_limitation(gap_share)] if gap_share >= 0.005 else []
+    return [dem_limitation(dem_src, region.resolution_m), *gaps, *region.limitations]
+
+
 def build_manifest(
     region: sources.Region,
     dem_src: sources.DemSource,
@@ -307,9 +324,7 @@ def build_manifest(
         "forecast": {"name": region.forecast_name, "url": region.forecast_url},
         "layers": [],
     }
-    common = [*LIMITATIONS_COMMON, dem_limitation(dem_src, region.resolution_m)]
-    if gap_share >= 0.005:
-        common.append(gap_limitation(gap_share))
+    common = [*LIMITATIONS_COMMON, *region_limitations(region, dem_src, gap_share)]
     for name, meta in LAYERS.items():
         manifest["layers"].append(
             {
@@ -321,7 +336,7 @@ def build_manifest(
                 "source": dem_src.title + (" + Meta/WRI canopy height" if name == "ates" else ""),
                 "resolution_m": region.resolution_m,
                 "date": date,
-                "limitations": common + list(region.limitations) + meta["limitations"],
+                "limitations": common + meta["limitations"],
             }
         )
     manifest["explore"] = {

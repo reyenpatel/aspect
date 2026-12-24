@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aspect terrain viewer</title>
-<meta name="claude:search" content="Interactive 3D avalanche terrain map. Tilt and rotate mountain terrain draped with an automated avalanche terrain exposure (ATES) rating and slope-angle shading, browse a list of complex and extreme slope faces and fly to each, click any spot to see its rating, slope, aspect and elevation, and draw a ski tour to get its elevation profile, steep parts, exposure classes and a time estimate, with GPX import and export.">
+<meta name="claude:search" content="Interactive 3D avalanche terrain map. Tilt and rotate mountain terrain draped with an automated avalanche terrain exposure (ATES) rating and slope-angle shading, browse a list of complex and extreme slope faces and fly to each, click any spot to see its rating, slope, aspect and elevation, shade the slopes where a forecast wind is likely to have piled up snow, and draw a ski tour to get its elevation profile, steep parts, exposure classes and a time estimate, with GPX import and export.">
 <link href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" rel="stylesheet">
 <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
 <style>
@@ -58,6 +58,8 @@
 <script src="../conditions/conditions.js" data-data="../../conditions/" data-page="../conditions/#" data-explorer="../terrain-viewer/?tiles=/tiles/"></script>
 <script src="../tour/tour.js"></script>
 <script src="../tour/planner.js"></script>
+<script src="../wind/wind.js"></script>
+<script src="../wind/windview.js"></script>
 </head>
 <body>
 <div id="map"></div>
@@ -115,7 +117,7 @@
 <div id="readout" class="card"></div>
 <script>
 // Usage: serve the repo root (python -m http.server) and open
-//   /web/terrain-viewer/?tiles=/tiles/central_wasatch   (add #plan to open the tour planner)
+//   /web/terrain-viewer/?tiles=/tiles/central_wasatch   (add #plan for the tour planner, #wind for wind loading)
 // Or, packaged by tools/build_prototype.py: open index.html beside tiles/, region chosen by #name.
 const params = new URLSearchParams(location.search);
 let base, baseUrl;
@@ -288,7 +290,7 @@ async function chooseBase() {
   if (params.get("tiles")) return params.get("tiles");
   const idx = await fetch("tiles/index.json").then(r => r.ok ? r.json() : null).catch(() => null);
   if (!idx || !idx.regions.length) return "/tiles/central_wasatch";
-  const want = decodeURIComponent(location.hash.slice(1)).replace(/-plan$/, "");
+  const want = decodeURIComponent(location.hash.slice(1)).replace(/-(plan|wind)$/, "");
   const r = idx.regions.find(r => r.name === want) || idx.regions.find(r => r.name === "vail") || idx.regions[0];
   return `tiles/${r.name}`;
 }
@@ -384,7 +386,7 @@ chooseBase().then(b => {
       const lab = document.createElement("label");
       lab.innerHTML = `<input type="radio" name="layer" ${i === 0 ? "checked" : ""}> ${esc(l.title)}`;
       lab.querySelector("input").addEventListener("change", () => {
-        shown.forEach(o => map.setLayoutProperty(o.id, "visibility", o.id === l.id ? "visible" : "none"));
+        if (!WindView.active) shown.forEach(o => map.setLayoutProperty(o.id, "visibility", o.id === l.id ? "visible" : "none"));
         renderDetails(l, manifest);
       });
       box.appendChild(lab);
@@ -409,7 +411,9 @@ chooseBase().then(b => {
     if (validZones(explore.zones)) loadZones(explore.zones);
     if (explore.labels && explore.labels.file) loadLabels(explore.labels);
     if (explore.inspect) setupInspect(explore.inspect, explore.terrain);
-    Planner.init(regionName, /(^#|-)plan$/.test(location.hash));  // #vail-plan opens the tour planner
+    // #vail-plan opens the tour planner, #vail-wind the wind view; one closes the other
+    Planner.init(regionName, /(^#|-)plan$/.test(location.hash), () => WindView.close());
+    WindView.init(regionName, shown.map(l => l.id), /(^#|-)wind$/.test(location.hash), () => Planner.close());
   });
 
   const bm = document.getElementById("basemap");
@@ -474,6 +478,7 @@ function loadZones(meta) {
       const v = ev.target.checked ? "visible" : "none";
       map.setLayoutProperty("zones-fill", "visibility", v); map.setLayoutProperty("zones-line", "visibility", v);
     });
+    if (WindView.active) WindView.under();  // the list can arrive after the wind view opened
     renderZoneList();
     map.on("mousemove", "zones-fill", ev => setHover(ev.features[0].id));
     map.on("mouseleave", "zones-fill", () => setHover(null));
@@ -629,9 +634,9 @@ function flyToZone(f) {
   const p = f.properties;
   setActive(f.id);
   const [w, s, e, n] = p.bbox;
-  map.once("moveend", () => showZonePopup(f, p.center));
   if (!document.getElementById("threeD").checked || p.aspect_deg == null) {
     map.fitBounds([[w, s], [e, n]], { padding: { top: 80, bottom: 80, left: 360, right: 360 }, maxZoom: 15, duration: 1800 });
+    map.once("moveend", () => showZonePopup(f, p.center));
     return;
   }
   // Stand out from the face, in the direction it faces, above its top, and look back at it.
@@ -645,6 +650,12 @@ function flyToZone(f) {
   const targetAlt = (p.elev_min_m + p.elev_max_m) / 2 * ex;
   const opts = map.calculateCameraOptionsFromTo(cam, p.elev_max_m * ex + d * 0.45, new maplibregl.LngLat(lng, lat), targetAlt);
   map.flyTo({ ...opts, duration: 2200, essential: true });
+  map.once("moveend", () => {
+    // The flight can end at the old ground height if terrain there was still loading: settle on
+    // ours, unless the user or another flight took over.
+    if (activeId === f.id && map.getCenter().distanceTo(new maplibregl.LngLat(opts.center.lng, opts.center.lat)) < 1) map.jumpTo(opts);
+    showZonePopup(f, p.center);
+  });
 }
 function showZonePopup(f, lngLat) {
   const p = f.properties;
@@ -687,7 +698,7 @@ function setupInspect(meta, terrain) {
     const { v, m } = await read(ev.lngLat);
     const zone = map.getLayer("zones-fill") ? map.queryRenderedFeatures(ev.point, { layers: ["zones-fill"] })[0] : null;
     let html;
-    const where = nearbyHtml(ev.lngLat);
+    const where = nearbyHtml(ev.lngLat) + WindView.describe(ev.lngLat);
     if (!v || v.ates === null) {
       html = `<strong>No data here</strong><p class="meta">Outside the mapped region, or the layer could not be computed. Nothing is guessed.</p>` + where;
     } else {
@@ -732,10 +743,10 @@ fetch(new URL("index.json", root)).then(r => r.ok ? r.json() : null).then(index 
   });
   sel.hidden = false;
   sel.addEventListener("change", () => {
-    if (!params.get("tiles")) { location.hash = sel.value + (Planner.active ? "-plan" : ""); location.reload(); return; }
+    if (!params.get("tiles")) { location.hash = sel.value + (Planner.active ? "-plan" : WindView.active ? "-wind" : ""); location.reload(); return; }
     const p = new URLSearchParams(location.search);
     p.set("tiles", new URL(sel.value, root).pathname);
-    location.href = `?${p}${Planner.active ? "#plan" : ""}`;
+    location.href = `?${p}${Planner.active ? "#plan" : WindView.active ? "#wind" : ""}`;
   });
 }).catch(() => {});
 }

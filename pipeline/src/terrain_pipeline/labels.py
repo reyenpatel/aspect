@@ -7,6 +7,7 @@ more important, drives which labels show first) and ``ele`` where known; lifts a
 
 from __future__ import annotations
 
+import http.client
 import itertools
 import json
 import urllib.parse
@@ -14,7 +15,12 @@ from typing import Any
 
 from terrain_pipeline.sources import _get_bytes
 
-OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+# The main public instance first, then mirrors of the same data for when it is down or busy.
+OVERPASS_URLS = (
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+)
 ATTRIBUTION = "Place names © OpenStreetMap contributors (ODbL)."
 
 POINT_KINDS = {"peak", "pass", "town", "village", "hamlet", "lake", "glacier", "ski_area", "hut"}
@@ -171,6 +177,12 @@ def features(
 
 def fetch(bbox: tuple[float, float, float, float]) -> dict[str, Any]:
     body = urllib.parse.urlencode({"data": query(bbox)}).encode()
-    data = _get_bytes(OVERPASS_URL + "?" + body.decode())
+    for i, url in enumerate(OVERPASS_URLS):
+        try:
+            data = _get_bytes(url + "?" + body.decode(), attempts=2)
+            break
+        except (OSError, http.client.HTTPException):
+            if i == len(OVERPASS_URLS) - 1:
+                raise
     return {"type": "FeatureCollection", "attribution": ATTRIBUTION,
             "features": features(json.loads(data), bbox)}  # fmt: skip

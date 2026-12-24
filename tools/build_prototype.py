@@ -105,6 +105,8 @@ PAGE_LINKS = (
     ('src="../conditions/conditions.js"', 'src="conditions.js"'),
     ('src="../tour/tour.js"', 'src="tour.js"'),
     ('src="../tour/planner.js"', 'src="planner.js"'),
+    ('src="../wind/wind.js"', 'src="wind.js"'),
+    ('src="../wind/windview.js"', 'src="windview.js"'),
     ('data-data="../../conditions/"', 'data-data="conditions/"'),
     ('data-page="../conditions/#"', 'data-page="conditions.html#"'),
     ('data-explorer="../terrain-viewer/?tiles=/tiles/"', 'data-explorer="explore.html#"'),
@@ -128,6 +130,8 @@ def copy_pages(out: Path) -> None:
     shutil.copy(ROOT / "web/conditions/conditions.js", out / "conditions.js")
     for name in ("tour.js", "planner.js"):
         shutil.copy(ROOT / "web/tour" / name, out / name)
+    for name in ("wind.js", "windview.js"):
+        shutil.copy(ROOT / "web/wind" / name, out / name)
     if (ROOT / "conditions").is_dir():
         shutil.copytree(ROOT / "conditions", out / "conditions", dirs_exist_ok=True)
 
@@ -160,6 +164,8 @@ def build(tiles: Path, out: Path, data_root: Path = ROOT / "data" / "regions") -
         if (src / "labels.geojson").exists() and "labels" in manifest.get("explore", {}):
             shutil.copy(src / "labels.geojson", dst / "labels.json")
             manifest["explore"]["labels"]["file"] = "labels.json"
+        if (src / "wind").is_dir() and "wind" in manifest.get("explore", {}):
+            shutil.copytree(src / "wind", dst / "wind")
         manifest["bundled"] = True
         (dst / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
         built.append({**region, **region_summary(region["name"], manifest, data_root)})

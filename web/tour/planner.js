@@ -7,7 +7,7 @@ const Planner = (() => {
   const STEEP = "#ff4fd8";  // not an ATES colour, so it can't be read as a class
   const SNOW = { normal: 1, deep: 0.7 };
   let region, active = false, points = [], samples = [], stats = null, selected = null, current = null;
-  let undo = [], redo = [], token = 0, timer = 0, units = "metric", downloads = null;
+  let undo = [], redo = [], token = 0, timer = 0, units = "metric", downloads = null, onToggle = () => {};
   let prefs = { steep: 30, pace: 100, snow: "normal", breaks: 10 };
 
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -425,13 +425,14 @@ const Planner = (() => {
     map.doubleClickZoom[on ? "disable" : "enable"]();
     if (on && innerWidth < 1100) { $("panel").style.display = "none"; $("showPanel").style.display = "block"; }
     if (!on) return Promise.resolve();
+    onToggle();
     renderList(); draw();
     return measure();
   }
   function setPref(k, v) { prefs[k] = v; write(PREFS, prefs); show(); }
 
-  function init(name, wantOpen) {
-    region = name;
+  function init(name, wantOpen, toggled = () => {}) {
+    region = name; onToggle = toggled;
     const ex = manifest.explore || {};
     if (!ex.inspect || !ex.terrain) return;  // region built before the 3D products: nothing to read along a line
     document.head.appendChild(document.createElement("style")).textContent = CSS;
@@ -498,5 +499,5 @@ const Planner = (() => {
     open(false);
     if (wantOpen) open(true).then(() => look(samples));
   }
-  return { init, get active() { return active; } };
+  return { init, close: () => { if (active) open(false); }, get active() { return active; } };
 })();
