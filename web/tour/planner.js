@@ -395,7 +395,7 @@ const Planner = (() => {
   async function gpx() { return Tour.toGpx(tourName(), await readTerrain(Tour.sample(points, 50))); }
   async function exportGpx() {
     const filename = `${tourName().normalize("NFKD").replace(/[^\w -]+/g, "").trim().replace(/\s+/g, "-").toLowerCase() || "tour"}.gpx`, data = await gpx();
-    if (window.claude?.use) {  // hosted copy: files are handed over by the host
+    if (window.claude?.use || window !== window.top) {  // hosted copy: a framed page can't start a download itself
       if (!downloads) { msg("This view can't save files. Use Copy GPX and paste it into a file ending in .gpx."); return; }
       try { await downloads.save({ filename, data }); msg(`Exported ${filename}.`); } catch { msg("The file was not saved. Copy GPX is the other way out."); }
       return;
