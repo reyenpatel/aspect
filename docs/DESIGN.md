@@ -132,7 +132,7 @@ Stored as three PNG images per region, 4 bits per direction (`wind/`, 1-4 MB tog
 
 1. Each hour of wind counts as (speed / 36 km/h)⁴, and nothing below 24 km/h, where loose snow hardly drifts.
 2. The hours are added up per direction. A direction between two sectors is shared between them.
-3. Strength = 1 − exp(−(sum of potential × transport) / 12), shown from aqua to white and as light, moderate or
+3. Strength = 1 − exp(−(sum of potential × transport) / 20), shown from aqua to white and as light, moderate or
    heavy (from 0.08, 0.35 and 0.7).
 
 `web/wind/windview.js` is the panel: forecast points, stations that measure wind (past five days), or a wind the user

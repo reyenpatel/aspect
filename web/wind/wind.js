@@ -5,7 +5,7 @@ const Wind = (() => {
   const DIRS = 16, SECTOR = 360 / DIRS, NODATA = 15;
   const THRESHOLD = 24;   // km/h: below this, wind carries almost no snow
   const REFERENCE = 36;   // km/h (10 m/s): one hour of it counts as 1 unit of transport
-  const SATURATION = 12;  // units on a fully sheltered slope that fill about two thirds of the scale
+  const SATURATION = 20;  // units on a fully sheltered slope that fill about two thirds of the scale
   const MAX_HOLD = 6;     // hours a reading stands for when the next ones are missing
   const LEVELS = [[0.08, "none marked"], [0.35, "light"], [0.7, "moderate"], [Infinity, "heavy"]];
 
