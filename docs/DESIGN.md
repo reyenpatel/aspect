@@ -1,13 +1,14 @@
 # Design
 
-Status: milestones 3 (terrain pipeline), 4 (exposure classification), 5 (conditions hub) and 6 (tour planner) built. Sections fill in as milestones land.
+Status: milestones 3 (terrain pipeline), 4 (exposure classification), 5 (conditions hub), 6 (tour planner) and
+7 (wind loading) built. There is no server or database: the pages read finished files.
 
 ## Architecture
 
 ```
-Offline pipeline (batch)      elevation + forest ──> terrain analysis ──> exposure classes ──> tiles ──> object storage / CDN
+Offline pipeline (batch)      elevation + forest ──> slope, exposure classes, wind shelter ──> tiles/<region>/
 Ingestion (scheduled)         forecasts, stations, weather ──> validate + timestamp ──> conditions/<region>.json
-Serving                       web ──> API ──> PostGIS, search, route analysis;  tiles straight from the CDN
+Serving                       any static file host ──> web pages; tours and wind are calculated in the browser
 ```
 
 Terrain processing is separate from serving: apps read only finished tiles. Every pipeline run is
@@ -15,11 +16,10 @@ reproducible from a config and records its input data versions.
 
 | Folder | Package | Milestone |
 |---|---|---|
-| `pipeline/` | `terrain_pipeline` | 3–4 |
+| `pipeline/` | `terrain_pipeline` | 3–4, 7 |
 | `ingestion/` | `conditions_ingest` | 5 |
-| `api/` | `planner_api` | 5–6 |
-| `web/` | Next.js + MapLibre | 3+ |
-| `tools/` | `safety_lint.py` | 1 |
+| `web/` | plain HTML and JavaScript + MapLibre | 3–7 |
+| `tools/` | `safety_lint.py`, `build_prototype.py` | 1, 3 |
 
 ## Terrain pipeline (milestone 3)
 
@@ -110,7 +110,40 @@ packaged copy). Decision 0006 explains why it has no server.
 
 Magenta marks steep parts because blue, yellow, orange and red already mean ATES classes.
 
+## Wind loading (milestone 7)
+
+Open it with "Wind loading" in the 3D explorer, or directly with `#wind` (`explore.html#vail-wind` in the packaged
+copy). Decision 0007 explains the choices.
+
+**Terrain half, computed once per region** (`terrain_pipeline.wind`, on 20 m cells, 30 m for Whistler):
+
+1. For each of 16 wind directions, `Sx` = the steepest angle up to ground upwind (Winstral et al. 2002).
+   Positive means sheltered.
+2. `Sb` = `Sx` nearby minus `Sx` farther out (to 1,000 m). It is large just below a ridge, where wind drops its
+   snow, and zero far down a slope that is merely steep.
+3. Drift potential rises from 0 where the smaller of the two is 5° to 1 at 30°. Nearby means 100, 200 or 300 m;
+   the longer searches count 75% and 50%, so the marking fades downhill.
+4. Forest lowers it: sparse 70%, mixed 30%, dense 0.
+5. A margin of open elevation data around the map lets ridges outside it shelter ground inside it.
+
+Stored as three PNG images per region, 4 bits per direction (`wind/`, 1-4 MB together).
+
+**Wind half, in the browser** (`web/wind/wind.js`, tested in Node by `tests/test_wind.py`):
+
+1. Each hour of wind counts as (speed / 36 km/h)⁴, and nothing below 24 km/h, where loose snow hardly drifts.
+2. The hours are added up per direction. A direction between two sectors is shared between them.
+3. Strength = 1 − exp(−(sum of potential × transport) / 12), shown from aqua to white and as light, moderate or
+   heavy (from 0.08, 0.35 and 0.7).
+
+`web/wind/windview.js` is the panel: forecast points, stations that measure wind (past five days), or a wind the user
+sets; play through time; the official forecast beside it, with its wind slab problem where the source publishes one
+(SLF); measured wind now. Forecast wind is multiplied by 1.5 for the ridges, adjustable.
+
 ## Known limitations
+
+- **Wind loading is unvalidated.** Its cut-offs, weights, forest factors, ridge factor and strength scale are our own
+  choices. It uses one wind for the whole map, ignores how much loose snow there is, and marks only the lee side of
+  ridges and edges; cross-loading along gullies shows only where the ground gives enough shelter.
 
 - **The planner reads the line only.** Slopes beside or above it can be steeper; runout from above is shown where
   the model puts it. Time estimates have not been compared with recorded tours.

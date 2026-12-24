@@ -34,7 +34,12 @@ Last updated 2026-12-24. Read this first, then SPEC.md, docs/REGIONS.md, docs/DA
 - Milestone 6 (tour planner, 2026-12-24): built, in the 3D explorer for all four regions. Draw or import a line; see
   its profile, climb, steep parts, ATES classes and a Munter time estimate; save it in the browser; export GPX.
   See docs/DESIGN.md and decision 0006.
-- Next: milestone 7 (wind-loading visualizer). Milestone 9 (offline mobile app) is removed.
+- Milestone 7 (wind loading, 2026-12-24): built, in the 3D explorer for all four regions. Shades sheltered slopes for a
+  forecast, measured or chosen wind, hour by hour. Not validated. See docs/DESIGN.md and decision 0007.
+- Milestone 12 (polish, 2026-12-24): README with demo, diagram and results; empty `api/` package removed; package
+  renamed from the old working name to `aspect`.
+- **The build is concluded** (owner, 2026-12-24). Not built: 8 (trip report search), 10 (observation reporting) and
+  11 (deployment and monitoring); 9 (offline app) was removed earlier.
 
 ## Owner decisions (override SPEC.md where they conflict)
 
@@ -66,8 +71,9 @@ uv run python -m terrain_pipeline.osf_validation   # re-downloads the OSF valida
 uv run python -m terrain_pipeline.osf_experiment --canopy meta --params pipeline/params/ates_v1.json
 uv run python -m terrain_pipeline.run              # Central Wasatch rasters + tiles (~2 min)
 uv run python -m terrain_pipeline.run --region pipeline/regions/vail.toml   # also whistler, zermatt
+uv run python -m terrain_pipeline.wind --region pipeline/regions/vail.toml  # wind layer only, on a built region
 uv run python -m conditions_ingest.run --serve     # refresh conditions on schedule and serve the repo;
-                                                   # open /web/conditions/ or /web/terrain-viewer/?tiles=/tiles/vail#plan
+                                                   # open /web/conditions/ or /web/terrain-viewer/?tiles=/tiles/vail#plan (or #wind)
 ```
 
 ## Open items
@@ -78,6 +84,7 @@ uv run python -m conditions_ingest.run --serve     # refresh conditions on sched
 
 - Observations: CAIC and Avalanche Canada forbid collection; the Utah Avalanche Center's terms are unclear
   (docs/DATA_SOURCES.md). Owner to decide whether to list Utah's.
+- Wind loading is unchecked against real snow; the owner's own observations after windy days would be a start.
 - Tour time estimates are unchecked: recorded tours (GPX with times) would allow a comparison.
 - No wind readings in the Wasatch, Vail or Whistler: the open station networks there have no working wind sensor.
 - Avalanche Canada's terms forbid reproduction without written consent, so its forecasts are not used.

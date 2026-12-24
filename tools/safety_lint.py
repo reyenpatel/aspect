@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 # Directories holding user-facing text. Docs and tests are excluded: they discuss the rule itself.
-UI_DIRS = ("web", "mobile", "api/src")
+UI_DIRS = ("web",)
 UI_SUFFIXES = {".ts", ".tsx", ".js", ".jsx", ".json", ".md", ".mdx", ".html", ".py", ".txt"}
 SKIP_PARTS = {"node_modules", ".next", "dist", "build", "__pycache__", "tests", "__tests__"}
 ALLOW_MARKER = "safety-lint: allow"

@@ -77,6 +77,14 @@ Each verification records date, the exact page or document read, and anything re
 
 ## Methods
 
+- **Terrain shelter from wind** (`Sx`, `Sb`): Winstral, Elder & Davis (2002), *Spatial Snow Modeling of
+  Wind-Redistributed Snow Using Terrain-Based Parameters*, Journal of Hydrometeorology; Winstral & Marks (2002),
+  Hydrological Processes. Local and outlying distances of 100 and 1,000 m, and their finding that the parameters work
+  on 10-30 m grids, were read in search excerpts of later papers citing them (2026-12-24), not in the originals.
+- **Snow transport by wind**: growth with about the fourth power of the 10 m wind speed (Pomeroy's blowing-snow model)
+  and a stop below about 15 mph / 24 km/h (Tabler 2003, *Controlling Blowing and Drifting Snow with Snow Fences and Road
+  Design*); Li & Pomeroy (1997) give about 7.5 m/s (27 km/h) for fresh snow. Also from search excerpts, 2026-12-24.
+
 - **Munter method** (tour planner time estimate): a published rule of thumb, not a dataset. Formula, the uphill
   rate (4) and the ski descent rate (10) are from [Backcountry Access](https://backcountryaccess.com/en-cz/blog/p/how-to-calculate-backcountry-touring-time-based-distance-elevation-gain)
   (read 2026-12-24). The rate for gentle ground (6) is the one commonly quoted for flat travel on foot; it was

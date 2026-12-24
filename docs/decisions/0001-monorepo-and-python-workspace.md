@@ -1,6 +1,7 @@
 # 0001: Monorepo with a uv Python workspace
 
-Date: 2026-12-18. Status: accepted.
+Date: 2026-12-18. Status: accepted. Update 2026-12-24: `api/` was never needed (decision 0006) and is removed;
+`web/` is plain HTML and JavaScript, and there is no `mobile/`.
 
 - One repository with `pipeline/`, `ingestion/`, `api/` as members of a **uv workspace** (one lockfile,
   shared dev tools). `web/` (Next.js) and `mobile/` (Expo) join as a pnpm workspace when they are created.

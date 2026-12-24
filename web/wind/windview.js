@@ -55,7 +55,7 @@ const WindView = (() => {
     #wind input { accent-color: #50e1d4; } #windMsg { color: #ffd98a; margin: 6px 0; } #windMsg:empty { display: none; }
     #windNow { display: flex; gap: 12px; align-items: center; margin: 10px 0 4px; } #windRead { font-size: 17px; font-weight: 600; }
     #windArrow { flex: none; } #windArrow path { transition: transform .2s; }
-    #windChart svg { display: block; width: 100%; height: 92px; } #windChart text { fill: #a3a6aa; font-size: 11px; }
+    #windChart svg { display: block; width: 100%; height: 92px; } #windChart text { fill: #a3a6aa; font-size: 11px; paint-order: stroke; stroke: #0c0d0f; stroke-width: 3px; }
     #wind .play { flex-wrap: nowrap; } #windPlay, #windOpen { font: inherit; font-size: 13px; min-height: 32px; padding: 4px 10px; color: inherit;
       background: #1b1d20; border: 1px solid #3a3d42; border-radius: 6px; cursor: pointer; } #windPlay { min-width: 64px; }
     #windOpen { margin: 8px 0 2px 6px; min-height: 36px; }
@@ -124,7 +124,7 @@ const WindView = (() => {
     let note = "";
     if (src.kind === "forecast") {
       const last = src.hours.at(-1).at, issued = Aspect.ago(src.issued);
-      note = last < Date.now() ? `This forecast has run out: it ended ${when(last)}. Choose another wind or refresh the conditions.`
+      note = last < Date.now() ? `This forecast has run out: it ended ${when(last)}. Set the wind yourself, or refresh the conditions.`
         : Aspect.older(src.issued, 18) ? `Old forecast, issued ${issued}.` : "";
     } else if (src.kind === "station" && Aspect.older(new Date(src.hours.at(-1).at).toISOString(), 6)) note = `Old readings: the last one is from ${when(src.hours.at(-1).at)}.`;
     $("windMsg").textContent = note;
@@ -162,7 +162,7 @@ const WindView = (() => {
     }
     const total = weights.reduce((a, b) => a + b, 0), from = Wind.mainDirection(weights);
     $("windSum").textContent = !total
-      ? `Nothing is marked: this wind stays below about ${speed(Wind.THRESHOLD)}, the speed at which loose snow starts to drift.`
+      ? `Nothing is marked: this wind stays below about ${speed(Wind.THRESHOLD)}, the speed at which loose snow starts to drift. Choose “Set the wind myself” to try a stronger one.`
       : `Wind mostly from the ${Wind.name(from)}: look below ridges on ${Wind.name(from + 180)}-facing slopes. ` +
         (src.kind !== "own" && $("windMode").value === "hour" ? "Drawn as if this wind blew for six hours." : "");
     if (!active || !images) return;
@@ -201,7 +201,7 @@ const WindView = (() => {
     let html = `Official forecast: ${Aspect.summary(doc)}`;
     if (d?.kind === "slf" && !Aspect.ratings(doc).some(r => r.expired)) {
       const wind = (d.problems ?? []).filter(p => p.type === "wind_slab");
-      html += wind.length ? wind.map(p => `<div class="problem"><strong>Wind slab problem in the bulletin</strong><br>${esc(p.core_zone || p.aspects.join(", "))}<br>${esc(p.comment)}</div>`).join("")
+      html += wind.length ? wind.map(p => `<div class="problem"><strong>Wind slab problem in the bulletin</strong><br>${esc(p.core_zone || p.aspects.join(", "))}<details><summary>Read the bulletin's text</summary>${esc(p.comment)}</details></div>`).join("")
         : `<div class="problem">The bulletin lists no wind slab problem.</div>`;
     } else html += `<div class="problem">Read there whether wind slabs are a listed problem today.</div>`;
     $("windForecast").innerHTML = html;
@@ -232,6 +232,8 @@ const WindView = (() => {
     $("wind").style.display = on ? "block" : "none";
     $("windOpen").textContent = on ? "Close wind view" : "Wind loading";
     under();
+    // on a phone the panel covers the lower half: keep the view's centre in the half that stays visible
+    if (innerWidth <= 900) map.easeTo({ padding: { top: 0, left: 0, right: 0, bottom: on ? innerHeight * 0.5 : 0 }, duration: 400 });
     if (map.getLayer("wind")) map.setLayoutProperty("wind", "visibility", on ? "visible" : "none");
     if (!on) { stop(); return; }
     onToggle();

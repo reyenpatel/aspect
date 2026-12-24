@@ -6,14 +6,13 @@ Every number here comes from a real run, with method, data and sample size. Anyt
 |---|---|---|
 | Terrain classification | Agreement with expert exposure maps | Our model (v1, 30 m): 81.9% / F1 75.4% Bow Summit, 70.2% / 69.1% Connaught (in-sample); 61.7-67.7% on the held-out site. Details below. |
 | Slope angles | Accuracy vs. resolution | 10 m DEM vs 5 m lidar: MAE 2.1°, 82% same slope band; 26 m: MAE 3.6°, 70%. Below. |
+| Wind loading | Agreement with real snow | **Not validated**: no snow-depth map to compare with. Size and speed below. |
 | Pipeline | Area, time, tiles, storage | Central Wasatch 515 km², 10 m: 42 s compute + 27 s download; 918 tiles/layer (z10-15), 11 MB. Below. |
-| Map performance | Tile load time, frame rate | TBD |
-| Tour planner | Estimated vs. actual times | TBD |
-| Ingestion | Uptime, freshness, alerted failures | TBD |
-| Trip report extraction | Field precision/recall | TBD |
-| Search | NDCG@10, keyword vs. hybrid | TBD |
-| Offline sync | Conflict/data-loss tests, sync time | TBD |
-| Adoption | Users, routes, downloads, reports | TBD |
+| Map performance | Tile load time, frame rate on phones and laptops | TBD (needs real devices) |
+| Tour planner | Estimated vs. actual times | TBD (needs recorded tours) |
+| Ingestion | Uptime, freshness | TBD (needs continuous running) |
+
+Trip report search, offline sync and public adoption were not built or not pursued, so they have no results.
 
 ## Terrain classification baseline (run 2026-12-19)
 
@@ -114,3 +113,29 @@ params `ates_v1.json`), cloud container with 4 vCPU and 16 GB RAM, single proces
 | Release areas, runout, classes | 22.8 s |
 | Tiles (z10-15, PNG) | 17.7 s; 918 tiles per layer; slope 6.9 MB, ATES 4.2 MB |
 | Class shares | 0: 13.9%, 1: 46.4%, 2: 16.1%, 3: 20.9%, 4: 2.4% |
+
+## All four regions (run 2026-12-24)
+
+**Method.** `terrain_pipeline.run` per region with `ates_v1.json`, same kind of container (4 vCPU, 16 GB), other work
+running at the same time, so times are upper bounds. Download times vary with the source.
+
+| Region | Area | 10 m cells | Release areas, runout, classes | Class 0 / 1 / 2 / 3 / 4 |
+|---|---|---|---|---|
+| Central Wasatch | 515 km² | 5.15 million | 21.3 s | 13.9 / 46.4 / 16.1 / 20.9 / 2.4% |
+| Vail | 566 km² | 5.66 million | 17.6 s | 19.8 / 55.3 / 11.5 / 12.3 / 0.8% |
+| Whistler | 239 km² | 2.39 million | 8.1 s | 16.7 / 55.0 / 16.2 / 11.1 / 0.3% |
+| Zermatt | 294 km² | 2.94 million | 18.4 s | 9.0 / 5.9 / 27.1 / 44.1 / 13.3% |
+
+## Wind layer (run 2026-12-24)
+
+**Method.** `uv run python -m terrain_pipeline.wind --region pipeline/regions/<region>.toml`.
+
+| Region | Image size | Stored | Cells without data |
+|---|---|---|---|
+| Central Wasatch | 1,771 × 1,410 | 3.8 MB | 0% |
+| Vail | 1,905 × 1,416 | 2.7 MB | 0% |
+| Whistler | 1,345 × 1,185 | 1.1 MB | 0% |
+| Zermatt | 1,525 × 1,104 | 2.9 MB | 0% |
+
+Vail takes 14.6 s from start to finish. These numbers say nothing about whether the marked slopes really hold more
+snow; tests only show that the calculation behaves as intended on ridges with known sheltered sides.

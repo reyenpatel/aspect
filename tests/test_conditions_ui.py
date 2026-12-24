@@ -1,6 +1,7 @@
 """Safety principles 1 and 4 on every page: official rating, source link, timestamp, staleness."""
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -91,6 +92,13 @@ def test_every_page_shows_the_forecast(page):
     assert "Aspect.summary(" in text or "forecastHtml(doc)" in text
 
 
+@pytest.mark.parametrize("page", PAGES)
+def test_every_page_points_to_training(page):
+    text = " ".join((ROOT / page).read_text(encoding="utf-8").split())
+    assert "https://avalanche.org/avalanche-education/" in text
+    assert re.search("not a substitute for avalanche training", text, re.I)
+
+
 def test_packaged_pages_link_to_each_other(tmp_path):
     (tmp_path / "conditions").mkdir()
     copy_pages(tmp_path)
@@ -102,3 +110,5 @@ def test_packaged_pages_link_to_each_other(tmp_path):
     assert 'src="tour.js"' in (tmp_path / "explore.html").read_text(encoding="utf-8")
     assert (tmp_path / "tour.js").exists()
     assert (tmp_path / "planner.js").exists()
+    assert (tmp_path / "wind.js").exists()
+    assert (tmp_path / "windview.js").exists()
