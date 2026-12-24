@@ -23,14 +23,16 @@ SLOPE_COLORS = np.array(
     ],
     dtype=np.uint8,
 )
-# ATES classes 0-4 (Parks Canada / Avalanche Canada convention: green, blue, black, red-ish)
+# ATES classes 0-4 as a thermal ramp, owner's choice (2026-12-19): blue, yellow, orange, red from
+# least to most exposed. (Parks Canada maps use green/blue/black; the legend always says which.)
+# Opaque: the viewer sets the overlay opacity.
 ATES_COLORS = np.array(
     [
         [0, 0, 0, 0],  # 0 non-avalanche: transparent
-        [70, 170, 70, 150],  # 1 simple: green
-        [40, 110, 220, 160],  # 2 challenging: blue
-        [20, 20, 20, 170],  # 3 complex: black
-        [200, 40, 120, 180],  # 4 extreme: magenta
+        [40, 120, 235, 255],  # 1 simple: blue
+        [255, 212, 0, 255],  # 2 challenging: yellow
+        [255, 122, 0, 255],  # 3 complex: orange
+        [222, 18, 30, 255],  # 4 extreme: red
     ],
     dtype=np.uint8,
 )

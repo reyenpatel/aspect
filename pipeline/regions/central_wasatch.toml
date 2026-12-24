@@ -1,5 +1,5 @@
 # Central Wasatch, Utah (UAC Salt Lake zone): Big and Little Cottonwood, Mill Creek, Mill B, the
-# Park City ridgeline. Working pick per docs/STATUS.md owner decision 4 (final confirmation pending).
+# Park City ridgeline. One of four equally important regions (docs/STATUS.md, owner decision 4).
 name = "central_wasatch"
 title = "Central Wasatch, UT"
 # west, south, east, north in degrees (WGS84)
@@ -12,3 +12,28 @@ canopy = "meta_chm_2024"
 [forecast]
 name = "Utah Avalanche Center, Salt Lake"
 url = "https://utahavalanchecenter.org/forecast/salt-lake"
+
+[conditions]
+timezone = "America/Denver"
+units = "imperial"
+
+[conditions.forecast]
+source = "avalanche_org"
+center_id = "UAC"
+
+[[conditions.stations]]
+network = "snotel"
+# Atwater, Snowbird, Mill-D North, Brighton, Mill Creek Canyon, Parleys Upper, Thaynes Canyon
+ids = ["1308:UT", "766:UT", "628:UT", "366:UT", "1321:UT", "856:UT", "814:UT"]
+
+[conditions.weather]
+provider = "nws"
+points = [
+    { name = "Mount Superior ridge", lat = 40.596, lon = -111.668 },
+    { name = "Park City ridgeline", lat = 40.620, lon = -111.560 },
+    { name = "Mill D, Big Cottonwood", lat = 40.659, lon = -111.637 },
+]
+
+[[conditions.observations]]
+name = "Utah Avalanche Center observations"
+url = "https://utahavalanchecenter.org/observations"

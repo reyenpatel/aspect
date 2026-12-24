@@ -19,3 +19,28 @@ limitations = [
 [forecast]
 name = "WSL Institute for Snow and Avalanche Research SLF, avalanche bulletin"
 url = "https://www.slf.ch/en/avalanche-bulletin-and-snow-situation/"
+
+[conditions]
+timezone = "Europe/Zurich"
+units = "metric"
+
+[conditions.forecast]
+source = "slf"
+region_id = "CH-4222"         # SLF warning region "Zermatt"
+
+[[conditions.stations]]
+network = "imis"
+# Platthorn (wind), Triftchumme, Stafelalp, Gornergratsee, and the Zermatt observer plot
+ids = ["ZER1", "ZER2", "ZER4", "GOR2", "4ZE0"]
+
+[conditions.weather]
+provider = "metno"
+points = [
+    { name = "Klein Matterhorn", lat = 45.9383, lon = 7.7300, elevation_m = 3883 },
+    { name = "Gornergrat", lat = 45.9834, lon = 7.7847, elevation_m = 3089 },
+    { name = "Zermatt village", lat = 46.0207, lon = 7.7491, elevation_m = 1608 },
+]
+
+[[conditions.observations]]
+name = "SLF White Risk, current conditions"
+url = "https://whiterisk.ch/en/conditions"

@@ -4,42 +4,69 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aspect terrain viewer</title>
+<meta name="claude:search" content="Interactive 3D avalanche terrain map. Tilt and rotate mountain terrain draped with an automated avalanche terrain exposure (ATES) rating and slope-angle shading, browse a list of complex and extreme slope faces and fly to each, click any spot to see its rating, slope, aspect and elevation, shade the slopes where a forecast wind is likely to have piled up snow, and draw a ski tour to get its elevation profile, steep parts, exposure classes and a time estimate, with GPX import and export.">
 <link href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" rel="stylesheet">
 <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
 <style>
-  html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, sans-serif; }
-  #map { position: absolute; inset: 0; }
-  .card { position: absolute; background: #fff; border-radius: 8px; padding: 12px 14px;
-          box-shadow: 0 1px 6px rgba(0,0,0,.25); overflow: auto; }
+  html, body { margin: 0; height: 100%; font: 14px/1.45 system-ui, sans-serif; background: #000; color: #e8e8e4; }
+  a { color: #9cc3ff; }
+  #map { position: absolute; inset: 0; background: #000; }
+  .card { position: absolute; background: rgba(12,13,15,.9); border: 1px solid #26282c; border-radius: 10px;
+          padding: 12px 14px; box-shadow: 0 2px 14px rgba(0,0,0,.6); overflow: auto; backdrop-filter: blur(6px); }
   #panel { top: 10px; left: 10px; width: 330px; max-height: calc(100% - 44px); }
   #zones { top: 10px; right: 54px; width: 300px; max-height: calc(100% - 44px); display: none; }
+  .hide { float: right; font: inherit; font-size: 12px; margin: -4px -6px 4px 8px; padding: 4px 8px; color: inherit;
+          border: 1px solid #3a3d42; border-radius: 6px; background: transparent; cursor: pointer; }
+  .show { position: absolute; top: 10px; display: none; font: inherit; padding: 8px 12px; border: 1px solid #26282c;
+          border-radius: 8px; background: rgba(12,13,15,.9); color: inherit; cursor: pointer; }
+  #showPanel { left: 10px; } #showZones2 { right: 54px; }
+  @media (max-width: 900px) { #panel, #zones { width: min(300px, calc(100% - 80px)); } }
   #readout { bottom: 30px; left: 50%; transform: translateX(-50%); padding: 5px 10px; font-size: 12px;
              white-space: nowrap; display: none; }
-  #banner { background: #fff4d6; border: 1px solid #e5c25a; border-radius: 6px; padding: 8px; margin-bottom: 10px; }
+  #banner { background: #2a2312; border: 1px solid #6e5a22; border-radius: 6px; padding: 8px; margin-bottom: 10px; color: #f1e6c8; }
+  #banner a { color: #ffd98a; }
   h1 { font-size: 16px; margin: 0 0 6px; }
   h2 { font-size: 13px; margin: 10px 0 4px; }
-  .swatch { display: inline-block; width: 14px; height: 14px; border: 1px solid #999; vertical-align: -2px; margin-right: 6px; }
-  .meta { color: #444; font-size: 12px; }
+  .swatch { display: inline-block; width: 14px; height: 14px; border: 1px solid #555; vertical-align: -2px; margin-right: 6px; border-radius: 3px; }
+  .meta { color: #a3a6aa; font-size: 12px; }
   ul { padding-left: 18px; margin: 4px 0; }
   label { display: block; margin: 3px 0; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .row label { display: inline-flex; gap: 4px; align-items: center; margin: 2px 0; }
-  #error { color: #a00; }
-  select { font: inherit; }
+  #error { color: #ff8a8a; }
+  #home { display: block; margin-bottom: 6px; font-size: 13px; } #home[hidden] { display: none; }
+  select { font: inherit; background: #1b1d20; color: inherit; border: 1px solid #3a3d42; border-radius: 5px; padding: 2px 4px; }
+  input { accent-color: #ff7a00; }
   #zonelist { list-style: none; padding: 0; margin: 6px 0 0; }
-  #zonelist li { padding: 6px 8px; border-radius: 6px; cursor: pointer; border: 1px solid #eee; margin-bottom: 4px; }
-  #zonelist li:hover, #zonelist li.active { background: #fdeaea; border-color: #e7a3a3; }
+  #zonelist li { padding: 6px 8px; border-radius: 6px; cursor: pointer; border: 1px solid #26282c; margin-bottom: 4px; }
+  #zonelist li:hover, #zonelist li.active { background: #2a1a12; border-color: #ff7a00; }
   #zonelist .z-title { font-weight: 600; }
-  .maplibregl-popup-content { font-size: 13px; max-width: 290px; }
-  .pill { display: inline-block; padding: 1px 7px; border-radius: 10px; color: #fff; font-weight: 600; font-size: 12px; }
+  .maplibregl-popup-content { font-size: 13px; max-width: 290px; background: rgba(12,13,15,.95); color: #e8e8e4;
+                              border: 1px solid #2c2f33; }
+  .maplibregl-popup-tip { border-top-color: rgba(12,13,15,.95) !important; border-bottom-color: rgba(12,13,15,.95) !important; }
+  .maplibregl-popup-close-button { color: #ccc; }
+  .maplibregl-ctrl-group { background: #1b1d20; } .maplibregl-ctrl-group button + button { border-top-color: #333; }
+  .maplibregl-ctrl-icon { filter: invert(1); }
+  .maplibregl-ctrl-attrib { background: rgba(0,0,0,.6) !important; color: #aaa; } .maplibregl-ctrl-attrib a { color: #ccc; }
+  .maplibregl-ctrl-scale { background: rgba(0,0,0,.5); color: #ddd; border-color: #ddd; }
+  .where { color: #e8e8e4; margin: 6px 0 2px; }
+  .pill { display: inline-block; padding: 1px 7px; border-radius: 10px; color: #111; font-weight: 700; font-size: 12px; }
   table.kv { border-collapse: collapse; margin-top: 4px; }
   table.kv td { padding: 1px 6px 1px 0; vertical-align: top; }
-  table.kv td:first-child { color: #555; }
+  table.kv td:first-child { color: #a3a6aa; }
 </style>
+<script src="../conditions/conditions.js" data-data="../../conditions/" data-page="../conditions/#" data-explorer="../terrain-viewer/?tiles=/tiles/"></script>
+<script src="../tour/tour.js"></script>
+<script src="../tour/planner.js"></script>
+<script src="../wind/wind.js"></script>
+<script src="../wind/windview.js"></script>
 </head>
 <body>
 <div id="map"></div>
+<button id="showPanel" class="show">Controls</button>
+<button id="showZones2" class="show">Zone list</button>
 <div id="panel" class="card">
+  <button class="hide" data-card="panel" data-show="showPanel">Hide</button>
   <div id="banner">
     <strong>Planning aid only.</strong> These layers describe terrain, not today's avalanche conditions.
     Check the official avalanche forecast before every trip:
@@ -47,19 +74,23 @@
     This tool is not a substitute for avalanche training, a partner, rescue gear or professional judgment.
     <a href="https://avalanche.org/avalanche-education/" target="_blank" rel="noopener">Find a course</a>.
   </div>
+  <a id="home" href="./" hidden>← All regions</a>
   <h1 id="title">Aspect terrain viewer</h1>
   <select id="region" hidden aria-label="Region"></select>
   <h2>Layer</h2>
   <div id="layers"></div>
-  <label>Opacity <input id="opacity" type="range" min="0.2" max="1" step="0.05" value="0.85"></label>
+  <label>Opacity <input id="opacity" type="range" min="0.2" max="1" step="0.05" value="0.8"></label>
   <h2>View</h2>
   <div class="row">
     <label><input id="threeD" type="checkbox"> 3D terrain</label>
-    <label><input id="showZones" type="checkbox" checked> Outline complex/extreme zones</label>
+    <label><input id="showZones" type="checkbox" checked> Outline complex/extreme faces (white)</label>
+    <label><input id="showNames" type="checkbox" checked> Place names</label>
+    <label><input id="showSki" type="checkbox" checked> Ski lifts and runs</label>
   </div>
   <label id="exagRow">Height exaggeration <input id="exag" type="range" min="1" max="2" step="0.1" value="1.3">
     <span id="exagVal">1.3×</span></label>
   <label>Base map <select id="basemap">
+    <option value="none">Natural terrain (default)</option>
     <option value="osm">OpenStreetMap</option>
     <option value="topo">OpenTopoMap (contours)</option>
   </select></label>
@@ -68,6 +99,7 @@
   <p id="error"></p>
 </div>
 <div id="zones" class="card">
+  <button class="hide" data-card="zones" data-show="showZones2">Hide</button>
   <h1>Complex &amp; extreme terrain</h1>
   <p class="meta" id="zonesIntro"></p>
   <div class="row">
@@ -85,21 +117,21 @@
 <div id="readout" class="card"></div>
 <script>
 // Usage: serve the repo root (python -m http.server) and open
-//   /web/terrain-viewer/?tiles=/tiles/central_wasatch
+//   /web/terrain-viewer/?tiles=/tiles/central_wasatch   (add #plan for the tour planner, #wind for wind loading)
+// Or, packaged by tools/build_prototype.py: open index.html beside tiles/, region chosen by #name.
 const params = new URLSearchParams(location.search);
-const base = params.get("tiles") || "/tiles/central_wasatch";
-const baseUrl = new URL(base.replace(/\/?$/, "/"), location.href);
+let base, baseUrl;
 const REQUIRED = ["id", "title", "tiles", "source", "resolution_m", "date", "limitations", "legend", "colors"];
 const ATES = [
-  { name: "Non-avalanche", color: "#7a7a7a",
+  { name: "Non-avalanche", color: "#8a8a8a",
     text: "Mostly low-angle terrain with no avalanche start zones or runout from above in this model." },
-  { name: "Simple", color: "#46aa46",
+  { name: "Simple", color: "#2878eb",
     text: "Low-angle or mostly forested terrain. Openings may include runout zones of infrequent avalanches." },
-  { name: "Challenging", color: "#286edc",
+  { name: "Challenging", color: "#ffd400",
     text: "Well-defined avalanche paths, start zones or terrain traps. Careful route-finding can reduce exposure." },
-  { name: "Complex", color: "#141414",
+  { name: "Complex", color: "#ff7a00",
     text: "Multiple overlapping paths or large expanses of steep open terrain, with start zones and traps. Few options to reduce exposure." },
-  { name: "Extreme", color: "#c82878",
+  { name: "Extreme", color: "#de121e",
     text: "Very steep faces with cliffs, couloirs or sustained overhead hazard. No options to reduce exposure." },
 ];
 const FOREST = ["open", "sparse forest", "mixed forest", "dense forest"];
@@ -139,10 +171,12 @@ function renderDetails(layer, manifest) {
 
 // ---- pixel reading from value tiles (inspect + terrain), cached per tile ----
 const tileCache = new Map();
-function tileImage(url) {
+function tileImage(layer, template, z, x, y) {
+  const url = `${layer}/${z}/${x}/${y}`;
   if (!tileCache.has(url)) {
-    tileCache.set(url, fetch(url).then(r => r.ok ? r.blob() : null).then(async b => {
-      if (!b) return null;
+    tileCache.set(url, tileBytes(layer, template, z, x, y).then(async buf => {
+      if (!buf) return null;
+      const b = new Blob([buf], { type: "image/png" });
       // no premultiplication or colour conversion: the bytes are data, not colours
       const bmp = await createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
       const cv = new OffscreenCanvas(bmp.width, bmp.height);
@@ -153,13 +187,13 @@ function tileImage(url) {
   }
   return tileCache.get(url);
 }
-async function readPixel(template, z, lng, lat) {
+async function readPixel(layer, template, z, lng, lat) {
   const n = 2 ** z;
   const fx = (lng + 180) / 360 * n;
   const s = Math.sin(lat * Math.PI / 180);
   const fy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
   const x = Math.floor(fx), y = Math.floor(fy);
-  const img = await tileImage(new URL(template.replace("{z}", z).replace("{x}", x).replace("{y}", y), baseUrl).href);
+  const img = await tileImage(layer, template, z, x, y);
   if (!img) return null;
   const px = Math.min(img.width - 1, Math.floor((fx - x) * img.width));
   const py = Math.min(img.height - 1, Math.floor((fy - y) * img.height));
@@ -177,9 +211,94 @@ function unpack([r, g, b], binDeg) {
   };
 }
 
-let map, manifest, zonesData = null, hoverId = null, activeId = null;
+// ---- collapsible panels (small screens and the hosted prototype's narrow frame) ----
+document.querySelectorAll(".hide").forEach(b => {
+  const card = document.getElementById(b.dataset.card), show = document.getElementById(b.dataset.show);
+  b.addEventListener("click", () => { card.style.display = "none"; show.style.display = "block"; });
+  show.addEventListener("click", () => { card.style.display = "block"; show.style.display = "none"; });
+});
 
-fetch(new URL("manifest.json", baseUrl)).then(r => {
+// ---- tile bytes: plain z/x/y files, or bundles packed by tools/build_prototype.py ----
+const bundles = new Map();
+function bundle(layer) {
+  if (!bundles.has(layer)) {
+    bundles.set(layer, fetch(new URL(`${layer}.tiles.json`, baseUrl)).then(r => r.ok ? r.json() : null));
+  }
+  return bundles.get(layer);
+}
+async function bundledTile(layer, z, x, y) {
+  const b = await bundle(layer);
+  const hit = b && b.tiles[`${z}/${x}/${y}`];
+  if (!hit) return null;
+  const [part, off, len] = hit;
+  const url = new URL(b.parts[part], baseUrl);
+  // First request per part probes for byte ranges; if the host ignores them, that same response
+  // (the whole part) is kept and every later tile is sliced from it.
+  if (!b.probe) b.probe = [];
+  if (!b.probe[part]) {
+    b.probe[part] = fetch(url, { headers: { Range: `bytes=${off}-${off + len - 1}` } }).then(async r => {
+      if (r.status === 206) return { ranges: true, first: await r.text() };
+      return { ranges: false, text: r.ok ? await r.text() : null };
+    });
+    const p = await b.probe[part];
+    return p.ranges ? fromBase64(p.first) : p.text ? fromBase64(p.text.slice(off, off + len)) : null;
+  }
+  const p = await b.probe[part];
+  if (p.ranges) {
+    const r = await fetch(url, { headers: { Range: `bytes=${off}-${off + len - 1}` } });
+    return r.status === 206 ? fromBase64(await r.text()) : null;
+  }
+  return p.text ? fromBase64(p.text.slice(off, off + len)) : null;
+}
+function fromBase64(s) {
+  const bin = atob(s), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
+}
+async function tileBytes(layer, template, z, x, y) {
+  if (manifest.bundled) return bundledTile(layer, z, x, y);
+  const r = await fetch(new URL(template.replace("{z}", z).replace("{x}", x).replace("{y}", y), baseUrl));
+  return r.ok ? r.arrayBuffer() : null;
+}
+function tileTemplate(layer, template) {
+  return manifest.bundled ? `aspect://${layer}/{z}/{x}/{y}` : `${baseUrl.href.replace(/\/$/, "")}/${template}`;
+}
+maplibregl.addProtocol("aspect", async (req) => {
+  const [layer, z, x, y] = req.url.slice("aspect://".length).split("/");
+  const data = await bundledTile(layer, +z, +x, +y);
+  if (!data) throw new Error("no tile");
+  return { data };
+});
+
+// Label fonts (Noto Sans, OFL): bundled into glyphs.json by tools/build_prototype.py, else fetched.
+const GLYPHS_REMOTE = "https://protomaps.github.io/basemaps-assets/fonts/";
+let glyphPack = null;
+maplibregl.addProtocol("aspect-glyphs", async (req) => {
+  const key = decodeURIComponent(req.url.slice("aspect-glyphs://".length));  // "Noto Sans Regular/0-255"
+  if (manifest && manifest.bundled) {
+    glyphPack ??= fetch(new URL("glyphs.json", location.href)).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+    const b64 = (await glyphPack)[key];
+    return { data: b64 ? fromBase64(b64) : new ArrayBuffer(0) };  // empty = no glyphs in this range
+  }
+  const r = await fetch(GLYPHS_REMOTE + key.split("/").map(encodeURIComponent).join("/") + ".pbf").catch(() => null);
+  return { data: r && r.ok ? await r.arrayBuffer() : new ArrayBuffer(0) };
+});
+
+let map, manifest, zonesData = null, labelsData = null, hoverId = null, activeId = null;
+
+async function chooseBase() {
+  if (params.get("tiles")) return params.get("tiles");
+  const idx = await fetch("tiles/index.json").then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!idx || !idx.regions.length) return "/tiles/central_wasatch";
+  const want = decodeURIComponent(location.hash.slice(1)).replace(/-(plan|wind)$/, "");
+  const r = idx.regions.find(r => r.name === want) || idx.regions.find(r => r.name === "vail") || idx.regions[0];
+  return `tiles/${r.name}`;
+}
+chooseBase().then(b => {
+  base = b;
+  baseUrl = new URL(base.replace(/\/?$/, "/"), location.href);
+  return fetch(new URL("manifest.json", baseUrl));
+}).then(r => {
   if (!r.ok) throw new Error(`manifest not found at ${base}/manifest.json; run the pipeline first`);
   return r.json();
 }).then(m => {
@@ -191,6 +310,12 @@ fetch(new URL("manifest.json", baseUrl)).then(r => {
     a.textContent = manifest.forecast.name || manifest.forecast.url;
     document.getElementById("forecast").replaceChildren(a);
   }
+  const regionName = base.replace(/\/$/, "").split("/").pop();
+  Aspect.load(regionName).then(doc => {
+    document.getElementById("forecast").innerHTML = `<br>${Aspect.summary(doc)}<br><a href="${esc(Aspect.pageUrl(regionName))}">Forecast, snow and weather</a>`;
+  }).catch(() => {});  // no conditions file: the plain forecast link stays
+  regionPicker();
+  if (manifest.bundled) document.getElementById("home").hidden = false;
   const explore = manifest.explore || {};
   const [w, s, e, n] = manifest.bbox;
   const padX = (e - w) * 0.6, padY = (n - s) * 0.6;
@@ -198,10 +323,13 @@ fetch(new URL("manifest.json", baseUrl)).then(r => {
     container: "map",
     style: {
       version: 8,
+      glyphs: "aspect-glyphs://{fontstack}/{range}",
       sources: { basemap: { type: "raster", tileSize: 256, ...BASEMAPS.osm } },
-      layers: [{ id: "basemap", type: "raster", source: "basemap" }],
-      sky: { "sky-color": "#bcd7ef", "horizon-color": "#eef3f8", "fog-color": "#eef3f8",
-             "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.75 },
+      layers: [{ id: "background", type: "background", paint: { "background-color": "#000" } },
+               { id: "basemap", type: "raster", source: "basemap", layout: { visibility: "none" } }],
+      // night sky: distant terrain fades into black instead of ending at a visible edge
+      sky: { "sky-color": "#000000", "horizon-color": "#0a0c10", "fog-color": "#000000",
+             "sky-horizon-blend": 0.4, "horizon-fog-blend": 0.8, "fog-ground-blend": 0.35 },
     },
     bounds: [[w, s], [e, n]],
     maxBounds: [[w - padX, s - padY], [e + padX, n + padY]],
@@ -210,8 +338,10 @@ fetch(new URL("manifest.json", baseUrl)).then(r => {
     canvasContextAttributes: { preserveDrawingBuffer: true },
   });
   window.__map = map;
+  // a tile outside the packed set is expected (edge of the region), not an error
+  map.on("error", e => { if (e.error?.message !== "no tile") console.error(e.error || e); });
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
-  map.addControl(new maplibregl.ScaleControl({ unit: "metric" }));
+  map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-right");
   map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: manifest.attribution }));
   const shown = manifest.layers.filter(validLayer);
   const rejected = manifest.layers.length - shown.length;
@@ -220,50 +350,79 @@ fetch(new URL("manifest.json", baseUrl)).then(r => {
   map.on("load", () => {
     // start with the long attribution folded (the (i) button opens it)
     document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
-    const tileBase = baseUrl.href.replace(/\/$/, "");
     if (explore.terrain) {
-      const dem = { type: "raster-dem", tiles: [`${tileBase}/${explore.terrain.tiles}`], tileSize: 256,
-                    encoding: explore.terrain.encoding, minzoom: manifest.minzoom, maxzoom: explore.terrain.maxzoom };
+      const dem = { type: "raster-dem", tiles: [tileTemplate("terrain", explore.terrain.tiles)], tileSize: 256,
+                    encoding: explore.terrain.encoding, minzoom: explore.terrain.minzoom ?? manifest.minzoom, maxzoom: explore.terrain.maxzoom };
       map.addSource("dem", dem);
       map.addSource("dem-shade", { ...dem });
+      // Natural ground colour by elevation (forest, rock, snow), stretched to this region's own range.
+      const st = (explore.relief && explore.relief.length === 5) ? explore.relief : [1500, 2200, 2800, 3300, 3900];
+      const ramp = [st[0], "#1c2a1a", st[1], "#33402b", st[2], "#5e5a4c", st[3], "#8f8a80", st[4], "#ecebe6"];
+      // Outside the region the surface drops to a flat base: paint it clear, so the region ends
+      // as a cut-out block on black instead of a plain.
+      const baseM = explore.terrain.base_m;
+      if (typeof baseM === "number" && baseM + 40 < st[0]) ramp.unshift(baseM + 20, "rgba(0,0,0,0)", baseM + 40, "#1c2a1a");
+      map.addLayer({ id: "relief", type: "color-relief", source: "dem-shade",
+                     paint: { "color-relief-opacity": 1, "color-relief-color": ["interpolate", ["linear"], ["elevation"], ...ramp] } });
+      // Several light directions bring out ridges, gullies and couloirs on every aspect.
       map.addLayer({ id: "hillshade", type: "hillshade", source: "dem-shade",
-                     paint: { "hillshade-exaggeration": 0.45, "hillshade-shadow-color": "#3d3d3d" } });
+                     paint: { "hillshade-method": "multidirectional",
+                              "hillshade-illumination-direction": [270, 315, 0, 45],
+                              "hillshade-illumination-altitude": [30, 35, 30, 35],
+                              "hillshade-highlight-color": ["rgba(255,255,255,0.2)", "rgba(255,255,255,0.25)", "rgba(255,255,255,0.13)", "rgba(255,255,255,0.13)"],
+                              "hillshade-shadow-color": ["rgba(0,0,0,0.6)", "rgba(0,0,0,0.67)", "rgba(0,0,0,0.4)", "rgba(0,0,0,0.4)"],
+                              "hillshade-exaggeration": 0.9 } });
     }
-    // Region edge: beyond it there is base map and terrain only, no avalanche layers.
-    map.addSource("region", { type: "geojson", data: { type: "Feature", properties: {},
-      geometry: { type: "LineString", coordinates: [[w, s], [e, s], [e, n], [w, n], [w, s]] } } });
-    map.addLayer({ id: "region-edge", type: "line", source: "region",
-                   paint: { "line-color": "#333", "line-width": 1.5, "line-dasharray": [3, 2], "line-opacity": 0.8 } });
     const box = document.getElementById("layers");
     // ATES first: it is the layer the zone list is built from
     shown.sort((a, b) => (a.id === "ates" ? -1 : b.id === "ates" ? 1 : 0));
     shown.forEach((l, i) => {
-      map.addSource(l.id, { type: "raster", tiles: [`${tileBase}/${l.tiles}`],
+      map.addSource(l.id, { type: "raster", tiles: [tileTemplate(l.id, l.tiles)],
                             tileSize: 256, minzoom: manifest.minzoom, maxzoom: manifest.maxzoom,
                             bounds: [w, s, e, n] });
       map.addLayer({ id: l.id, type: "raster", source: l.id,
-                     paint: { "raster-resampling": "nearest", "raster-opacity": 0.85 },
+                     paint: { "raster-resampling": "linear", "raster-opacity": 0.8 },
                      layout: { visibility: i === 0 ? "visible" : "none" } });
       const lab = document.createElement("label");
       lab.innerHTML = `<input type="radio" name="layer" ${i === 0 ? "checked" : ""}> ${esc(l.title)}`;
       lab.querySelector("input").addEventListener("change", () => {
-        shown.forEach(o => map.setLayoutProperty(o.id, "visibility", o.id === l.id ? "visible" : "none"));
+        if (!WindView.active) shown.forEach(o => map.setLayoutProperty(o.id, "visibility", o.id === l.id ? "visible" : "none"));
         renderDetails(l, manifest);
       });
       box.appendChild(lab);
     });
     if (shown.length) renderDetails(shown[0], manifest);
+    // Shade on top of the colour overlay, so ridges, gullies and couloirs stay readable through it.
+    if (map.getLayer("hillshade")) map.moveLayer("hillshade");
+    // Where the terrain is cut off, the drop takes its texture from the edge pixels: a dark band
+    // along the data outline keeps those walls plain and dark instead of streaked with colour.
+    const ring = explore.terrain && explore.terrain.outline;
+    if (Array.isArray(ring) && ring.length > 3) {
+      map.addSource("edge", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: ring } } });
+      // The ring runs counter-clockwise, so a positive offset puts the band outside the data;
+      // it reaches 6 px inside, enough to cover the edge pixels that get stretched down the walls.
+      map.addLayer({ id: "edge", type: "line", source: "edge",
+                     paint: { "line-color": "#0b0b0c", "line-width": 32, "line-offset": 10 } });
+    }
     document.getElementById("opacity").addEventListener("input", ev =>
       shown.forEach(l => map.setPaintProperty(l.id, "raster-opacity", +ev.target.value)));
 
     setup3D(!!explore.terrain);
     if (validZones(explore.zones)) loadZones(explore.zones);
+    if (explore.labels && explore.labels.file) loadLabels(explore.labels);
     if (explore.inspect) setupInspect(explore.inspect, explore.terrain);
+    // #vail-plan opens the tour planner, #vail-wind the wind view; one closes the other
+    Planner.init(regionName, /(^#|-)plan$/.test(location.hash), () => WindView.close());
+    WindView.init(regionName, shown.map(l => l.id), /(^#|-)wind$/.test(location.hash), () => Planner.close());
   });
 
-  document.getElementById("basemap").addEventListener("change", ev => {
-    const src = map.getSource("basemap");
-    src.setTiles(BASEMAPS[ev.target.value].tiles);
+  const bm = document.getElementById("basemap");
+  bm.value = "none";
+  bm.addEventListener("change", ev => {
+    const v = ev.target.value;
+    map.setLayoutProperty("basemap", "visibility", v === "none" ? "none" : "visible");
+    if (map.getLayer("relief")) map.setLayoutProperty("relief", "visibility", v === "none" ? "visible" : "none");
+    if (v !== "none") map.getSource("basemap").setTiles(BASEMAPS[v].tiles);
   });
 }).catch(err => { document.getElementById("error").textContent = err.message; });
 
@@ -291,16 +450,20 @@ function loadZones(meta) {
     if (!data) return;
     zonesData = data;
     map.addSource("zones", { type: "geojson", data, promoteId: "id" });
+    const below = map.getLayer("runs") ? "runs" : undefined;  // place names stay on top
     map.addLayer({ id: "zones-fill", type: "fill", source: "zones",
-                   paint: { "fill-color": "#e0242b",
+                   paint: { "fill-color": "#ffffff",
                             "fill-opacity": ["case", ["boolean", ["feature-state", "active"], false], 0.35,
-                                             ["boolean", ["feature-state", "hover"], false], 0.25, 0.08] } });
+                                             ["boolean", ["feature-state", "hover"], false], 0.18, 0] } }, below);
     map.addLayer({ id: "zones-line", type: "line", source: "zones",
-                   paint: { "line-color": "#e0242b",
-                            "line-width": ["case", ["boolean", ["feature-state", "active"], false], 3,
-                                           ["boolean", ["feature-state", "hover"], false], 2.5, 1.2],
-                            "line-opacity": 0.9 } });
-    document.getElementById("zones").style.display = "block";
+                   paint: { "line-color": "#ffffff",
+                            "line-width": ["case", ["boolean", ["feature-state", "active"], false], 2.5,
+                                           ["boolean", ["feature-state", "hover"], false], 2, 0.8],
+                            "line-opacity": ["case", ["boolean", ["feature-state", "active"], false], 1,
+                                             ["boolean", ["feature-state", "hover"], false], 0.95, 0.55] } }, below);
+    // a narrow window starts with the list folded, so the map has room
+    if (innerWidth < 1100) document.getElementById("showZones2").style.display = "block";
+    else document.getElementById("zones").style.display = "block";
     document.getElementById("zonesIntro").textContent =
       `${data.features.length} slope faces the automated map rates complex or extreme (ATES 3–4). Click one to fly there.`;
     document.getElementById("zonesMeta").innerHTML =
@@ -315,11 +478,123 @@ function loadZones(meta) {
       const v = ev.target.checked ? "visible" : "none";
       map.setLayoutProperty("zones-fill", "visibility", v); map.setLayoutProperty("zones-line", "visibility", v);
     });
+    if (WindView.active) WindView.under();  // the list can arrive after the wind view opened
     renderZoneList();
     map.on("mousemove", "zones-fill", ev => setHover(ev.features[0].id));
     map.on("mouseleave", "zones-fill", () => setHover(null));
   });
 }
+// ---- place names, lifts and runs (OpenStreetMap) ----
+const FONT = { regular: ["Noto Sans Regular"], medium: ["Noto Sans Medium"], italic: ["Noto Sans Italic"] };
+const KIND_NAME = { peak: "peak", pass: "pass", town: "town", village: "village", hamlet: "hamlet", lake: "lake",
+                    glacier: "glacier", ski_area: "ski area", hut: "hut", lift: "lift", run: "run" };
+// Which ranks show from which zoom: the biggest names first, details as you come closer.
+const RANK_MINZOOM = [0, 11, 12.3, 13.3, 14.3];
+const NAME_LAYERS = [], SKI_LAYERS = ["runs", "lifts", "lift-labels", "run-labels", "run-points"];
+
+function loadLabels(meta) {
+  fetch(new URL(meta.file, baseUrl)).then(r => r.ok ? r.json() : null).then(data => {
+    if (!data || !Array.isArray(data.features)) return;
+    labelsData = data;
+    map.addSource("labels", { type: "geojson", data });
+    const halo = { "text-halo-color": "rgba(0,0,0,0.85)", "text-halo-width": 1.4, "text-halo-blur": 0.4 };
+    const kind = k => ["==", ["get", "kind"], k];
+    const isLine = ["==", ["geometry-type"], "LineString"];
+    // Runs: thin dotted white, lifts: solid light grey. No piste colours: blue, red and orange
+    // already mean avalanche terrain classes on this map.
+    map.addLayer({ id: "runs", type: "line", source: "labels", minzoom: 12, filter: ["all", kind("run"), isLine],
+                   paint: { "line-color": "#ffffff", "line-opacity": 0.5, "line-dasharray": [1.5, 1.5],
+                            "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.6, 16, 1.6] } });
+    map.addLayer({ id: "lifts", type: "line", source: "labels", minzoom: 11, filter: kind("lift"),
+                   paint: { "line-color": "#f4f1ea", "line-opacity": 0.9,
+                            "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.7, 16, 2] } });
+    map.addLayer({ id: "lift-labels", type: "symbol", source: "labels", minzoom: 13, filter: kind("lift"),
+                   layout: { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": FONT.regular,
+                             "text-size": 11.5, "text-offset": [0, -0.75], "symbol-spacing": 400,
+                             "text-pitch-alignment": "viewport" },
+                   paint: { "text-color": "#f4f1ea", ...halo } });
+    const runText = { "text-field": ["get", "name"], "text-font": FONT.italic, "text-size": 11, "text-pitch-alignment": "viewport" };
+    map.addLayer({ id: "run-labels", type: "symbol", source: "labels", minzoom: 14, filter: ["all", kind("run"), isLine],
+                   layout: { "symbol-placement": "line", "symbol-spacing": 350, ...runText },
+                   paint: { "text-color": "#dcdcd6", ...halo } });
+    map.addLayer({ id: "run-points", type: "symbol", source: "labels", minzoom: 14, filter: ["all", kind("run"), ["!", isLine]],
+                   layout: runText, paint: { "text-color": "#dcdcd6", ...halo } });
+    // Peak markers: a small white dot under the name.
+    map.addLayer({ id: "peak-dots", type: "circle", source: "labels", filter: kind("peak"),
+                   paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2, 15, 3.5],
+                            "circle-color": "#ffffff", "circle-stroke-color": "#000", "circle-stroke-width": 1,
+                            "circle-opacity": ["step", ["zoom"], ["case", ["<=", ["get", "rank"], 0], 1, 0],
+                                               RANK_MINZOOM[1], ["case", ["<=", ["get", "rank"], 1], 1, 0],
+                                               RANK_MINZOOM[2], 1],
+                            "circle-stroke-opacity": ["step", ["zoom"], ["case", ["<=", ["get", "rank"], 0], 1, 0],
+                                               RANK_MINZOOM[1], ["case", ["<=", ["get", "rank"], 1], 1, 0],
+                                               RANK_MINZOOM[2], 1] } });
+    NAME_LAYERS.push("peak-dots");
+    const text = ["case",
+      ["all", kind("peak"), ["has", "ele"]], ["format", ["get", "name"], {}, "\n", {}, ["concat", ["to-string", ["get", "ele"]], " m"], { "font-scale": 0.85 }],
+      ["any", kind("town"), kind("ski_area")], ["upcase", ["get", "name"]],
+      ["get", "name"]];
+    const font = ["match", ["get", "kind"], ["town", "village", "ski_area"], ["literal", FONT.medium],
+                  ["pass", "lake", "glacier"], ["literal", FONT.italic], ["literal", FONT.regular]];
+    const size = ["match", ["get", "kind"], "town", 14, "ski_area", 13, "village", 12.5,
+                  "peak", ["case", ["<=", ["get", "rank"], 0], 13, 11.5], "hamlet", 10.5, "hut", 10.5, 11];
+    const color = ["match", ["get", "kind"], ["lake", "glacier"], "#cfe0ee", "pass", "#ddd8cc", "hut", "#e8dcc4", "#ffffff"];
+    RANK_MINZOOM.forEach((mz, rank) => {
+      const id = `names-${rank}`;
+      map.addLayer({ id, type: "symbol", source: "labels", minzoom: mz,
+                     filter: ["all", ["==", ["get", "rank"], rank], ["!", ["in", ["get", "kind"], ["literal", ["lift", "run"]]]]],
+                     layout: { "text-field": text, "text-font": font, "text-size": size,
+                               "text-letter-spacing": ["match", ["get", "kind"], ["town", "ski_area"], 0.12, 0.02],
+                               "text-anchor": ["case", kind("peak"), "top", "center"],
+                               "text-offset": ["case", kind("peak"), ["literal", [0, 0.45]], ["literal", [0, 0]]],
+                               "text-max-width": 9,
+                               "symbol-sort-key": ["-", 0, ["coalesce", ["get", "ele"], 0]] },
+                     paint: { "text-color": color, ...halo } });
+      NAME_LAYERS.push(id);
+    });
+    const toggle = (ids, on) => ids.forEach(id => map.getLayer(id) && map.setLayoutProperty(id, "visibility", on ? "visible" : "none"));
+    document.getElementById("showNames").addEventListener("change", ev => toggle(NAME_LAYERS, ev.target.checked));
+    document.getElementById("showSki").addEventListener("change", ev => toggle(SKI_LAYERS, ev.target.checked));
+  }).catch(() => {});
+}
+
+// Distance in metres and compass direction from a to b (both [lng, lat]); flat-earth is fine at this scale.
+function offset(a, b) {
+  const kx = 111320 * Math.cos(a[1] * Math.PI / 180), ky = 110540;
+  const dx = (b[0] - a[0]) * kx, dy = (b[1] - a[1]) * ky;
+  return { d: Math.hypot(dx, dy), dir: compass(Math.atan2(dx, dy) * 180 / Math.PI) };
+}
+function fmtDist(m) { return m < 950 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`; }
+// "Where am I": the nearest named landmark and the nearest lift, for the click popup.
+function nearbyHtml(ll) {
+  if (!labelsData) return "";
+  const p = [ll.lng, ll.lat];
+  let best = null, lift = null, area = null;
+  for (const f of labelsData.features) {
+    const k = f.properties.kind, g = f.geometry;
+    if (g.type === "Point" && k !== "run") {
+      const o = offset(g.coordinates, p);
+      // a peak or town is a better reference than a hamlet at the same distance
+      const score = o.d * (1 + 0.25 * f.properties.rank);
+      if (k === "ski_area") { if (o.d < 6000 && (!area || o.d < area.o.d)) area = { f, o }; continue; }
+      if (o.d < 8000 && (!best || score < best.score)) best = { f, o, score };
+    } else if (k === "lift" && g.type === "LineString") {
+      for (const c of g.coordinates) {
+        const o = offset(c, p);
+        if (o.d < 1500 && (!lift || o.d < lift.o.d)) lift = { f, o };
+      }
+    }
+  }
+  const rows = [];
+  if (best) {
+    const bp = best.f.properties, what = KIND_NAME[bp.kind] + (bp.ele ? `, ${bp.ele} m` : "");
+    rows.push(best.o.d < 120 ? `At ${esc(bp.name)} (${what})` : `${fmtDist(best.o.d)} ${best.o.dir} of ${esc(bp.name)} (${what})`);
+  }
+  if (area) rows.push(`Ski area: ${esc(area.f.properties.name)}`);
+  if (lift) rows.push(`Nearest lift: ${esc(lift.f.properties.name)} (${fmtDist(lift.o.d)})`);
+  return rows.length ? `<p class="meta where">${rows.join("<br>")}</p>` : "";
+}
+
 function setHover(id) {
   if (hoverId !== null) map.setFeatureState({ source: "zones", id: hoverId }, { hover: false });
   hoverId = id;
@@ -359,9 +634,9 @@ function flyToZone(f) {
   const p = f.properties;
   setActive(f.id);
   const [w, s, e, n] = p.bbox;
-  map.once("moveend", () => showZonePopup(f, p.center));
   if (!document.getElementById("threeD").checked || p.aspect_deg == null) {
     map.fitBounds([[w, s], [e, n]], { padding: { top: 80, bottom: 80, left: 360, right: 360 }, maxZoom: 15, duration: 1800 });
+    map.once("moveend", () => showZonePopup(f, p.center));
     return;
   }
   // Stand out from the face, in the direction it faces, above its top, and look back at it.
@@ -375,11 +650,17 @@ function flyToZone(f) {
   const targetAlt = (p.elev_min_m + p.elev_max_m) / 2 * ex;
   const opts = map.calculateCameraOptionsFromTo(cam, p.elev_max_m * ex + d * 0.45, new maplibregl.LngLat(lng, lat), targetAlt);
   map.flyTo({ ...opts, duration: 2200, essential: true });
+  map.once("moveend", () => {
+    // The flight can end at the old ground height if terrain there was still loading: settle on
+    // ours, unless the user or another flight took over.
+    if (activeId === f.id && map.getCenter().distanceTo(new maplibregl.LngLat(opts.center.lng, opts.center.lat)) < 1) map.jumpTo(opts);
+    showZonePopup(f, p.center);
+  });
 }
 function showZonePopup(f, lngLat) {
   const p = f.properties;
   new maplibregl.Popup({ maxWidth: "300px" }).setLngLat(lngLat).setHTML(
-    `<strong>${esc(zoneTitle(p))}</strong><p class="meta">${esc(zoneSummary(p))}</p>` +
+    `<strong>${esc(zoneTitle(p))}</strong>${nearbyHtml(maplibregl.LngLat.convert(lngLat))}<p class="meta">${esc(zoneSummary(p))}</p>` +
     `<p class="meta">Rated complex or extreme by the automated map. This is terrain exposure, not today's danger: check the forecast.</p>`).addTo(map);
 }
 
@@ -388,8 +669,8 @@ function setupInspect(meta, terrain) {
   const z = meta.zoom, bin = meta.aspect_bin_deg || 15;
   const read = async (ll) => {
     const [px, elev] = await Promise.all([
-      readPixel(meta.tiles, z, ll.lng, ll.lat),
-      terrain ? readPixel(terrain.tiles, terrain.maxzoom, ll.lng, ll.lat) : null,
+      readPixel("inspect", meta.tiles, z, ll.lng, ll.lat),
+      terrain ? readPixel("terrain", terrain.tiles, terrain.maxzoom, ll.lng, ll.lat) : null,
     ]);
     const v = px ? unpack(px, bin) : null;
     const m = elev ? Math.round(elev[0] * 256 + elev[1] + elev[2] / 256 - 32768) : null;
@@ -413,11 +694,13 @@ function setupInspect(meta, terrain) {
   map.getCanvas().addEventListener("mouseleave", () => { ro.style.display = "none"; });
 
   map.on("click", async ev => {
+    if (Planner.active) return;  // clicks draw the tour
     const { v, m } = await read(ev.lngLat);
     const zone = map.getLayer("zones-fill") ? map.queryRenderedFeatures(ev.point, { layers: ["zones-fill"] })[0] : null;
     let html;
+    const where = nearbyHtml(ev.lngLat) + WindView.describe(ev.lngLat);
     if (!v || v.ates === null) {
-      html = `<strong>No data here</strong><p class="meta">Outside the mapped region, or the layer could not be computed. Nothing is guessed.</p>`;
+      html = `<strong>No data here</strong><p class="meta">Outside the mapped region, or the layer could not be computed. Nothing is guessed.</p>` + where;
     } else {
       const a = ATES[v.ates];
       const why = [];
@@ -428,7 +711,7 @@ function setupInspect(meta, terrain) {
       if (v.cliff) why.push("Cliff band: being carried over it causes trauma");
       if (v.gully) why.push("Gully: debris collects, deep burial possible");
       if (v.transition) why.push("Abrupt transition: debris piles up");
-      html = `<span class="pill" style="background:${a.color}">ATES ${v.ates} · ${a.name}</span>
+      html = `<span class="pill" style="background:${a.color}">ATES ${v.ates} · ${a.name}</span>${where}
         <p class="meta">${a.text}</p>
         <table class="kv">
           <tr><td>Elevation</td><td>${m !== null ? m + " m" : "–"}</td></tr>
@@ -447,6 +730,7 @@ function setupInspect(meta, terrain) {
 }
 
 // Region picker: tiles/index.json (written by the pipeline) lists every built region.
+function regionPicker() {
 const root = new URL("..", baseUrl);
 fetch(new URL("index.json", root)).then(r => r.ok ? r.json() : null).then(index => {
   if (!index || index.regions.length < 2) return;
@@ -459,11 +743,13 @@ fetch(new URL("index.json", root)).then(r => r.ok ? r.json() : null).then(index 
   });
   sel.hidden = false;
   sel.addEventListener("change", () => {
+    if (!params.get("tiles")) { location.hash = sel.value + (Planner.active ? "-plan" : WindView.active ? "-wind" : ""); location.reload(); return; }
     const p = new URLSearchParams(location.search);
     p.set("tiles", new URL(sel.value, root).pathname);
-    location.search = p.toString();
+    location.href = `?${p}${Planner.active ? "#plan" : WindView.active ? "#wind" : ""}`;
   });
 }).catch(() => {});
+}
 </script>
 </body>
 </html>

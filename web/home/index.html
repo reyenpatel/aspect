@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aspect</title>
+<meta name="claude:search" content="Home page of Aspect, an avalanche terrain planning aid, set in a black, serif, editorial style with large 3D mountain renders. Pick a mountain region to open in the 3D explorer, plan a tour, see where wind is likely to load snow, see each region's area and share of avalanche terrain exposure classes, learn how to read the colour code, and find links to the official avalanche forecasts and courses.">
+<style>
+:root{color-scheme:dark;--bg:#050505;--ink:#efece4;--soft:#a9a59b;--line:#2a2826;--gold:#c9b98f;
+  --c1:#2878eb;--c2:#ffd400;--c3:#ff7a00;--c4:#de121e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 "Times New Roman",Times,serif;overflow-x:clip}
+h1,h2,h3{font-weight:400;line-height:1.05;margin:0;letter-spacing:.01em}
+h1{font-size:clamp(44px,7.5vw,92px)}h2{font-size:clamp(32px,4.2vw,52px)}h3{font-size:clamp(28px,3vw,38px)}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+nav{position:absolute;inset:0 0 auto;z-index:2}
+nav .wrap{display:flex;align-items:center;gap:28px;flex-wrap:wrap;padding-top:22px;padding-bottom:22px}
+nav b{font-weight:400;font-size:26px;letter-spacing:.18em;margin-right:auto}
+nav a{text-decoration:none;font-style:italic;color:var(--soft)}nav a:hover{color:var(--ink)}
+.hero{position:relative;min-height:min(92vh,880px);display:flex;align-items:flex-end;overflow:hidden}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,5,5,.75) 0%,rgba(5,5,5,0) 28%,rgba(5,5,5,0) 55%,rgba(5,5,5,.96) 100%)}
+.hero .wrap{position:relative;z-index:1;padding-top:120px;padding-bottom:56px;width:100%}
+.hero h1,.hero p{text-shadow:0 2px 12px rgba(0,0,0,.8)}.hero p{font-size:21px;max-width:32em;color:#ddd8cc;margin:18px 0 0}
+.btns{display:flex;gap:14px;flex-wrap:wrap;margin-top:28px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;text-decoration:none;font-size:17px;
+  border:1px solid var(--ink);letter-spacing:.06em}
+.btn.solid{background:var(--ink);color:#050505}.btn:hover{background:var(--ink);color:#050505}
+.btn:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.rule{border:0;border-top:1px solid var(--line);margin:0}
+.notice{padding:28px 0;color:#d9d2bd}
+.notice .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:18px 40px}
+.notice strong{font-weight:400;font-size:26px;font-style:italic;color:var(--gold)}
+.notice ul{margin:8px 0 0;padding:0;list-style:none}
+.notice li{padding:2px 0}
+section{padding:72px 0}
+.kicker{font-style:italic;color:var(--gold);margin:0 0 8px;font-size:19px}
+.lede{color:var(--soft);max-width:40em;margin:16px 0 0}
+.region{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:44px;align-items:center;padding:44px 0;border-top:1px solid var(--line)}
+.region:nth-child(even) figure{order:2}
+.region figure{margin:0}.region img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
+.facts{display:flex;gap:30px;flex-wrap:wrap;margin:18px 0}
+.facts b{display:block;font-weight:400;font-size:40px;line-height:1}
+.facts span{color:var(--soft);font-size:15px;font-style:italic}
+.bar{display:flex;height:8px;background:var(--line)}.bar span{height:100%}
+.barlab{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:15px;color:var(--soft);margin-top:8px}
+.barlab i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:0}
+.fc{font-size:16px;color:var(--soft);margin:16px 0 22px}
+.scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin-top:34px;border-top:1px solid var(--line)}
+.scale div{padding:20px 18px 0 0}
+.scale .chip{height:10px;margin-bottom:14px}
+.scale h3{font-size:26px;margin-bottom:6px}.scale p{margin:0;color:var(--soft);font-size:16px}
+.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;margin-top:30px}
+.steps h3{font-size:26px;margin-bottom:8px;font-style:italic}.steps p{margin:0;color:var(--soft)}
+.wide{margin:48px 0 0}.wide img{width:100%;display:block}.wide figcaption{color:var(--soft);font-style:italic;font-size:16px;margin-top:10px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px;margin:34px 0 10px}
+.stats b{display:block;font-weight:400;font-size:clamp(48px,6vw,72px);line-height:1;color:var(--ink)}
+.stats span{color:var(--soft);font-style:italic}
+footer{padding:36px 0 60px;font-size:14px;color:#7d7a72;border-top:1px solid var(--line)}
+@media(max-width:860px){.hero::after{background:linear-gradient(180deg,rgba(5,5,5,.7),rgba(5,5,5,.72) 40%,rgba(5,5,5,.96))}nav a{display:none}.region,.notice .wrap{grid-template-columns:minmax(0,1fr)}.region:nth-child(even) figure{order:0}
+  .scale{grid-template-columns:minmax(0,1fr)}.steps,.stats{grid-template-columns:minmax(0,1fr)}}
+</style>
+<script src="../conditions/conditions.js" data-data="../../conditions/" data-page="../conditions/#" data-explorer="../terrain-viewer/?tiles=/tiles/"></script>
+</head>
+<body>
+<nav aria-label="Sections"><div class="wrap">
+  <b>ASPECT</b>
+  <a href="#regions">Regions</a>
+  <a href="../conditions/">Conditions</a>
+  <a href="#reading">The colour code</a>
+  <a href="#method">Method</a>
+</div></nav>
+
+<header class="hero">
+  <img src="img/zermatt.jpg" alt="3D render of the mountains around Zermatt at night, slopes coloured from blue through yellow and orange to red by avalanche terrain exposure">
+  <div class="wrap">
+    <p class="kicker">Avalanche terrain, mapped in three dimensions</p>
+    <h1>Read the mountain<br>before you go.</h1>
+    <p>Aspect rates how exposed every slope is to avalanches: the start zones, the paths beneath them, the
+      traps at their feet. Turn the range in your hands, find its steepest faces, and touch any slope to learn why
+      it is rated as it is.</p>
+    <div class="btns">
+      <a class="btn solid" href="explore.html#zermatt">Enter Zermatt in 3D</a>
+      <a class="btn" href="#regions">All regions</a>
+    </div>
+  </div>
+</header>
+
+<div class="notice" role="note">
+  <div class="wrap">
+    <div><strong>A planning aid, not a forecast.</strong></div>
+    <div>These maps describe the terrain, not today's avalanche conditions. Read the official forecast before every
+      trip:
+      <ul id="forecasts"></ul>
+      Not a substitute for avalanche training, a partner, rescue gear or professional judgment.
+      <a href="https://avalanche.org/avalanche-education/" target="_blank" rel="noopener">Find a course</a>.</div>
+  </div>
+</div>
+<hr class="rule">
+
+<main>
+  <section id="regions">
+    <div class="wrap">
+      <p class="kicker">Four ranges</p>
+      <h2>Choose a region</h2>
+      <div id="list"><p class="lede">Loading regions…</p></div>
+    </div>
+  </section>
+  <hr class="rule">
+
+  <section id="reading">
+    <div class="wrap">
+      <p class="kicker">The colour code</p>
+      <h2>Cool to hot, as exposure rises</h2>
+      <p class="lede">Each slope carries a class of the Avalanche Terrain Exposure Scale, drawn as a thermal ramp.
+        The class describes the terrain itself. On any given day every class can avalanche; the forecast tells you
+        how likely that is.</p>
+      <div class="scale" id="scale"></div>
+    </div>
+  </section>
+  <hr class="rule">
+
+  <section id="explore">
+    <div class="wrap">
+      <p class="kicker">In the explorer</p>
+      <h2>Six ways in</h2>
+      <div class="steps">
+        <div><h3>Turn the range</h3><p>Drag with the right mouse button, or hold Ctrl and drag, to tilt and rotate.
+          Raise the height exaggeration to read the shape of every face.</p></div>
+        <div><h3>Visit the steep faces</h3><p>A list ranks every complex or extreme face by size, steepness or
+          height, outlined in white on the map. Choose one and the view flies in front of it.</p></div>
+        <div><h3>Touch a slope</h3><p>See its class, angle, aspect and elevation, and what drives the rating:
+          a start zone, runout from above, forest, cliffs or gullies.</p></div>
+        <div><h3>Draw a tour</h3><p>Sketch a line on the mountain, or import a GPX file. See its profile, climb, time
+          estimate, steepest parts and the classes it crosses, and export it for a watch. Tours stay in your browser.</p></div>
+        <div><h3>Follow the wind</h3><p>See which sheltered slopes a forecast, measured or chosen wind is likely to have
+          loaded with snow, hour by hour. An approximation from the shape of the ground, not a measurement.</p></div>
+        <div><h3>Check the conditions</h3><p>The official avalanche forecast as published, snow stations and mountain weather for
+          each region, with the time of every reading.</p></div>
+      </div>
+      <figure class="wide"><img src="img/wind.jpg" alt="3D render of the Matterhorn, slopes sheltered from a south-west wind shaded in aqua" loading="lazy">
+        <figcaption>The Matterhorn after ten hours of south-west wind at 55 km/h: aqua marks where snow could have piled up, white where most of it.</figcaption></figure>
+    </div>
+  </section>
+  <hr class="rule">
+
+  <section id="method">
+    <div class="wrap">
+      <p class="kicker">Method</p>
+      <h2>How the map is made</h2>
+      <p class="lede">An automated classifier, re-implemented after the published AutoATES v2 method, finds likely
+        start zones from slope, wind shelter and forest, models how far avalanches run, and rates every cell. It was
+        checked against maps drawn by avalanche experts in two Canadian areas.</p>
+      <div class="stats">
+        <div><b>82%</b><span>of cells rated as the experts rated them at Bow Summit</span></div>
+        <div><b>69–70%</b><span>at Connaught Creek</span></div>
+        <div><b>62–68%</b><span>on a site held out from tuning</span></div>
+      </div>
+      <p class="lede">These four regions have no expert maps to check against, so the same accuracy is an assumption.
+        Small gullies, cliff bands and creek beds can be missing from the elevation data. Every layer in the explorer
+        lists its sources, date and known limitations.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    Elevation: USGS 3DEP; NRCan MRDEM-30 (Open Government Licence – Canada); © swisstopo swissALTI3D; gaps and
+    surroundings from Tilezen Terrain Tiles. Forest: Meta and World Resources Institute, High Resolution Canopy Height
+    Maps, CC BY 4.0 (imagery © 2016 Maxar). A private planning prototype.
+  </div>
+</footer>
+
+<script>
+{
+  const ATES = [
+    ["Non-avalanche", "#6f6c66", "Low-angle ground with no start zones or runout from above in this model. Shown as bare terrain."],
+    ["Simple", "#2878eb", "Low-angle or mostly forested. Openings may hold the runout of infrequent avalanches."],
+    ["Challenging", "#ffd400", "Defined avalanche paths, start zones or terrain traps. Careful route-finding reduces exposure."],
+    ["Complex", "#ff7a00", "Overlapping paths or broad steep open slopes, with start zones and traps. Few ways to reduce exposure."],
+    ["Extreme", "#de121e", "Very steep faces, cliffs, couloirs, sustained overhead hazard. No way to reduce exposure."],
+  ];
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const safeUrl = u => /^https:\/\//.test(u || "") ? u : null;
+  const pct = v => `${Math.round(v * 100)}%`;
+
+  document.getElementById("scale").innerHTML = ATES.map(([name, color, text], i) =>
+    `<div><div class="chip" style="background:${color}"></div><h3>${i} · ${name}</h3><p>${text}</p></div>`).join("");
+
+  fetch("tiles/index.json").then(r => r.ok ? r.json() : Promise.reject(new Error(r.status))).then(({ regions }) => {
+    document.getElementById("list").innerHTML = regions.map(r => {
+      const share = r.ates_share || {};
+      const bar = ATES.map(([n, c], i) => share[i] ? `<span style="width:${share[i] * 100}%;background:${c}"></span>` : "").join("");
+      const high = (share[3] || 0) + (share[4] || 0);
+      const fc = r.forecast && safeUrl(r.forecast.url);
+      return `<article class="region">
+        <figure><img src="img/${encodeURIComponent(r.name)}.jpg" alt="3D render of ${esc(r.title)}, slopes coloured by exposure class" loading="lazy"></figure>
+        <div>
+          <h3>${esc(r.title)}</h3>
+          <div class="facts">
+            ${r.area_km2 ? `<div><b>${Math.round(r.area_km2)} km²</b><span>mapped</span></div>` : ""}
+            ${share[3] !== undefined ? `<div><b>${pct(high)}</b><span>complex or extreme</span></div>` : ""}
+            ${r.zones ? `<div><b>${r.zones >= 600 ? "600+" : r.zones}</b><span>steep faces listed</span></div>` : ""}
+          </div>
+          ${bar ? `<div class="bar" role="img" aria-label="Share by class: ${ATES.map(([n], i) => `${n} ${pct(share[i] || 0)}`).join(", ")}">${bar}</div>
+            <div class="barlab">${ATES.slice(1).map(([n, c], i) => `<span><i style="background:${c}"></i>${n.toLowerCase()} ${pct(share[i + 1] || 0)}</span>`).join("")}</div>` : ""}
+          ${fc ? `<p class="fc" data-forecast="${esc(r.name)}">Forecast: <a href="${esc(fc)}" target="_blank" rel="noopener">${esc(r.forecast.name)}</a></p>` : ""}
+          <div class="btns"><a class="btn" href="explore.html#${encodeURIComponent(r.name)}">Enter in 3D</a>
+            <a class="btn" href="explore.html#${encodeURIComponent(r.name)}-plan">Plan a tour</a>
+            <a class="btn" href="explore.html#${encodeURIComponent(r.name)}-wind">Wind loading</a>
+            <a class="btn" href="${esc(Aspect.pageUrl(r.name))}">Conditions</a></div>
+        </div></article>`;
+    }).join("");
+    document.getElementById("forecasts").innerHTML = regions.filter(r => r.forecast && safeUrl(r.forecast.url)).map(r =>
+      `<li data-forecast="${esc(r.name)}"><em>${esc(r.title.split(",")[0])}</em>: <a href="${esc(r.forecast.url)}" target="_blank" rel="noopener">${esc(r.forecast.name)}</a></li>`).join("");
+    // Where today's rating is available, show it beside the link; otherwise the link stands alone.
+    regions.forEach(r => Aspect.load(r.name).then(doc => document.querySelectorAll(`[data-forecast="${CSS.escape(r.name)}"]`).forEach(el => {
+      const title = el.tagName === "LI" ? `<em>${esc(r.title.split(",")[0])}</em>: ` : "Forecast: ";
+      el.innerHTML = title + Aspect.summary(doc);
+    })).catch(() => {}));
+  }).catch(() => {
+    document.getElementById("list").innerHTML = `<p class="lede">The region list could not load. Open the <a href="explore.html">explorer</a> directly.</p>`;
+  });
+}
+</script>
+</body>
+</html>

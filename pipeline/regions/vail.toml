@@ -15,3 +15,28 @@ limitations = [
 [forecast]
 name = "Colorado Avalanche Information Center (CAIC)"
 url = "https://avalanche.state.co.us/"
+
+[conditions]
+timezone = "America/Denver"
+units = "imperial"
+
+[conditions.forecast]
+source = "avalanche_org"      # CAIC's own site forbids automated access; its rating is in this feed
+center_id = "CAIC"
+
+[[conditions.stations]]
+network = "snotel"
+# Vail Mountain, Copper Mountain, Summit Ranch, Beaver Ck Village, Mccoy Park
+ids = ["842:CO", "415:CO", "802:CO", "1041:CO", "1040:CO"]
+
+[conditions.weather]
+provider = "nws"
+points = [
+    { name = "Vail back bowls", lat = 39.585, lon = -106.340 },
+    { name = "East Vail", lat = 39.640, lon = -106.290 },
+    { name = "Vail Pass", lat = 39.530, lon = -106.217 },
+]
+
+[[conditions.observations]]
+name = "CAIC field reports"
+url = "https://avalanche.state.co.us/observations/view-field-reports"

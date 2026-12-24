@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shutil
 import subprocess
 import time
 from datetime import UTC, datetime
@@ -21,7 +22,7 @@ from typing import Any
 
 import numpy as np
 
-from terrain_pipeline import explore, grid, model, render, sources, terrain, tiles, tiling
+from terrain_pipeline import explore, grid, labels, model, render, sources, terrain, tiling, wind
 from terrain_pipeline.grid import Grid
 
 LIMITATIONS_COMMON = [
@@ -58,6 +59,7 @@ LAYERS: dict[str, dict[str, Any]] = {
             "Runout is a terrain-based approximation; real avalanches can run farther.",
             "Forest cover comes from satellite imagery several years old; burns, logging and "
             "avalanche damage since then are missing.",
+            "Class edges are smoothed for display (about 40 m); click a spot for the exact value.",
         ],
     },
 }
@@ -135,6 +137,11 @@ def run(
         "timings_s": {},
     }
     dem, canopy = fetch_inputs(region, out, log)
+    # Gaps in the region DEM (e.g. across a border) are filled from coarser open elevation tiles,
+    # so the whole region is rated rather than left blank; the share is recorded as a limitation.
+    fetch_context = explore.context_fetcher(out / "context_terrain")
+    dem, gap_share = explore.fill_dem_gaps(dem, fetch_context)
+    log["dem_gap_filled_share"] = round(gap_share, 4)
     valid = ~np.isnan(dem.data)
     log["area_km2"] = round(float(valid.sum()) * dem.cell_area / 1e6, 1)
     log["cells"] = int(valid.sum())
@@ -162,23 +169,39 @@ def run(
     log["ates_share"] = {int(c): round(float((ates[valid] == c).mean()), 4) for c in range(5)}
 
     t = time.perf_counter()
-    tile_stats = {}
-    for name, cls, colors in (
-        ("slope", slope_band, render.SLOPE_COLORS),
-        ("ates", ates, render.ATES_COLORS),
+    tile_stats: dict[str, Any] = {}
+    # Display tiles with smooth class boundaries (the 25 m analysis cells would show as stair
+    # steps); exact values stay available through the inspect tiles.
+    for name, cls, colors, smooth_m in (
+        ("slope", slope_band, render.SLOPE_COLORS, 20.0),
+        ("ates", ates, render.ATES_COLORS, 40.0),
     ):
         data = np.where(valid, cls, np.nan).astype(np.float64)
-        tile_stats[name] = tiles.write_tiles(dem.with_data(data), colors, tdir / name, zooms)
+        shutil.rmtree(tdir / name, ignore_errors=True)
+        tile_stats[name] = explore.smooth_class_tiles(
+            dem.with_data(data), colors, tdir / name, zooms, smooth_m=smooth_m
+        )
     log["timings_s"]["tiles"] = round(time.perf_counter() - t, 1)
 
     t = time.perf_counter()
-    tile_stats.update(explore_products(dem, res, trap, params, out, tdir, zooms))
+    tile_stats.update(explore_products(dem, res, trap, params, out, tdir, zooms, region.bbox))
     log["timings_s"]["explore"] = round(time.perf_counter() - t, 1)
+
+    t = time.perf_counter()
+    wind_info, wind_cell = wind.products(dem, canopy, fetch_context, params.exposure, tdir)
+    log["timings_s"]["wind"] = round(time.perf_counter() - t, 1)
+    tile_stats["wind"] = {k: wind_info[k] for k in ("bytes", "no_data_share")}
     log["tiles"] = tile_stats
     log["finished_at"] = datetime.now(UTC).isoformat(timespec="seconds")
 
     date = log["finished_at"][:10]
-    manifest = build_manifest(region, dem_src, zooms, date, log["git_commit"])
+    manifest = build_manifest(
+        region, dem_src, zooms, date, log["git_commit"], gap_share, tile_stats.pop("terrain_edge")
+    )
+    manifest["explore"]["relief"] = explore.relief_stops(dem)
+    manifest["explore"]["wind"] = wind.manifest_entry(
+        wind_info, dem_src.title, date, region_limitations(region, dem_src, gap_share), wind_cell
+    )
     tdir.mkdir(parents=True, exist_ok=True)
     (tdir / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
     (out / "run.json").write_text(json.dumps(log, indent=2))
@@ -194,13 +217,20 @@ def explore_products(
     out: Path,
     tdir: Path,
     zooms: range,
-) -> dict[str, dict[str, int]]:
-    """3D terrain tiles, click-to-inspect tiles and the exposure-zone list (see explore.py)."""
+    region_bbox: tuple[float, float, float, float],
+) -> dict[str, Any]:
+    """3D terrain tiles, click-to-inspect tiles, exposure zones and place names (explore.py)."""
     # elevation tiles stop one zoom early: a 10 m DEM has no detail at z15 (~4 m pixels) and
     # MapLibre overzooms the surface smoothly
     tz = range(zooms.start, max(zooms.start + 1, zooms.stop - 1))
-    ctx = explore.context_fetcher(out / "context_terrain")
-    stats = {"terrain": explore.write_terrain_tiles(dem, tdir / "terrain", tz, context=ctx)}
+    # The region stands as a cut-out block: outside its data the surface drops to a flat base.
+    base = float(np.nanmin(dem.data)) - 60.0
+    shutil.rmtree(tdir / "terrain", ignore_errors=True)
+    stats: dict[str, Any] = {
+        "terrain": explore.write_terrain_tiles(dem, tdir / "terrain", tz, outside=base)
+    }
+    # for the manifest (popped before the run log): the viewer clears the base and darkens the walls
+    stats["terrain_edge"] = {"base_m": round(base, 2), "outline": explore.outline(dem)}
     a, layers = res.analysis, res.layers
 
     def on_dem(arr: np.ndarray) -> np.ndarray:  # analysis grid -> DEM grid (nearest)
@@ -227,6 +257,12 @@ def explore_products(
         layers.release,
         trap,
     )
+    try:
+        lab = labels.fetch(region_bbox)
+        stats["labels"] = {"labels": len(lab["features"]),
+                           "bytes": explore.write_json(tdir / "labels.geojson", lab)}  # fmt: skip
+    except (OSError, ValueError) as err:  # names are a convenience: never fail the run for them
+        print(f"labels not refreshed, keeping any earlier ones: {err}")
     stats["zones"] = {
         "zones": len(zones["features"]),
         "bytes": explore.write_json(tdir / "zones.geojson", zones),
@@ -247,8 +283,30 @@ def dem_limitation(dem_src: sources.DemSource, resolution_m: float) -> str:
     )
 
 
+def gap_limitation(share: float) -> str:
+    return (
+        f"{share:.0%} of the cells had no data in the main elevation source and use coarser open "
+        "elevation data (Tilezen Terrain Tiles, about 15-30 m) instead: ratings there are less "
+        "detailed."
+    )
+
+
+def region_limitations(
+    region: sources.Region, dem_src: sources.DemSource, gap_share: float
+) -> list[str]:
+    """What the elevation data and the place itself limit, whatever the layer."""
+    gaps = [gap_limitation(gap_share)] if gap_share >= 0.005 else []
+    return [dem_limitation(dem_src, region.resolution_m), *gaps, *region.limitations]
+
+
 def build_manifest(
-    region: sources.Region, dem_src: sources.DemSource, zooms: range, date: str, commit: str
+    region: sources.Region,
+    dem_src: sources.DemSource,
+    zooms: range,
+    date: str,
+    commit: str,
+    gap_share: float = 0.0,
+    terrain_edge: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     manifest: dict[str, Any] = {
         "region": region.name,
@@ -260,11 +318,13 @@ def build_manifest(
         "git_commit": commit,
         "attribution": f"{dem_src.attribution} Forest: Meta and World Resources Institute (WRI), "
         "High Resolution Canopy Height Maps, CC BY 4.0 (imagery © 2016 Maxar). "
-        + explore.CONTEXT_TERRAIN_ATTRIBUTION,
+        + explore.CONTEXT_TERRAIN_ATTRIBUTION
+        + " "
+        + labels.ATTRIBUTION,
         "forecast": {"name": region.forecast_name, "url": region.forecast_url},
         "layers": [],
     }
-    common = [*LIMITATIONS_COMMON, dem_limitation(dem_src, region.resolution_m)]
+    common = [*LIMITATIONS_COMMON, *region_limitations(region, dem_src, gap_share)]
     for name, meta in LAYERS.items():
         manifest["layers"].append(
             {
@@ -276,17 +336,19 @@ def build_manifest(
                 "source": dem_src.title + (" + Meta/WRI canopy height" if name == "ates" else ""),
                 "resolution_m": region.resolution_m,
                 "date": date,
-                "limitations": common + list(region.limitations) + meta["limitations"],
+                "limitations": common + meta["limitations"],
             }
         )
     manifest["explore"] = {
         "terrain": {
             "tiles": "terrain/{z}/{x}/{y}.png",
             "encoding": "terrarium",
+            "minzoom": zooms.start,
             "maxzoom": max(zooms.start, zooms.stop - 2),
+            **(terrain_edge or {}),
             "source": dem_src.title,
-            "note": "Inside the region the 3D surface is the same DEM the layers were computed "
-            "from. " + explore.CONTEXT_TERRAIN_ATTRIBUTION,
+            "note": "The 3D surface is the same DEM the layers were computed from, cut off where "
+            "the region's data ends.",
         },
         "inspect": {
             "tiles": "inspect/{z}/{x}/{y}.png",
@@ -294,6 +356,7 @@ def build_manifest(
             "encoding": explore.INSPECT_ENCODING,
             "aspect_bin_deg": explore.ASPECT_BIN_DEG,
         },
+        "labels": {"file": "labels.geojson", "attribution": labels.ATTRIBUTION},
         "zones": {
             "file": "zones.geojson",
             "title": "Complex and extreme terrain, by slope face",
@@ -305,7 +368,7 @@ def build_manifest(
             "limitations": [
                 "A zone is where the automated map rates terrain complex or extreme. Terrain "
                 "outside the zones can still produce or be hit by avalanches.",
-                "Zone outlines follow 25 m analysis cells; edges are approximate.",
+                "Zone outlines are smoothed from 25 m analysis cells; edges are approximate.",
                 "Ranking is by area only. It is not a ranking of danger on any day.",
             ],
         },

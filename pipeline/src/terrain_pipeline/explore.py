@@ -74,6 +74,17 @@ def _lonlat(g: Grid) -> tuple[float, float, float, float]:
     return (w, s, e, n)
 
 
+def outline(g: Grid, per_side: int = 40) -> list[list[float]]:
+    """The grid's edge as a closed lon/lat ring (densified, so it follows the projection)."""
+    w, s, e, n = g.bounds
+    t = np.linspace(0.0, 1.0, per_side, endpoint=False)
+    xs = np.concatenate([w + (e - w) * t, np.full_like(t, e), e - (e - w) * t, np.full_like(t, w)])
+    ys = np.concatenate([np.full_like(t, s), s + (n - s) * t, np.full_like(t, n), n - (n - s) * t])
+    lon, lat = transform(g.crs, "EPSG:4326", xs.tolist(), ys.tolist())
+    ring = [[round(a, 6), round(b, 6)] for a, b in zip(lon, lat, strict=True)]
+    return [*ring, ring[0]]
+
+
 # Open global elevation tiles (Tilezen/Mapzen "Terrain Tiles" on AWS Open Data, Terrarium PNG):
 # used only *outside* the region DEM, so the 3D surface continues past the region edge.
 CONTEXT_TERRAIN_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
@@ -86,6 +97,8 @@ CONTEXT_TERRAIN_ATTRIBUTION = (
     "data produced using Copernicus data and information funded by the European Union - EU-DEM "
     "layers; global ETOPO1 terrain data U.S. NOAA."
 )
+# zoom -> margin around the region (share of its size) filled with context terrain
+CONTEXT_PAD = {8: 3.0, 9: 3.0, 10: 2.0, 11: 1.5, 12: 0.8, 13: 0.3}
 ContextFetch = Callable[[int, int, int], "npt.NDArray[np.float64] | None"]
 
 
@@ -115,6 +128,52 @@ def context_fetcher(cache_dir: Path) -> ContextFetch:
     return fetch
 
 
+def context_dem(target: Grid, fetch: ContextFetch, z: int = 13) -> Grid:
+    """Context elevation (``fetch`` tiles at zoom ``z``) resampled onto ``target`` (bilinear).
+
+    Used to fill gaps in a region DEM (e.g. across a national border). NaN where no tile came back.
+    """
+    tiles = list(tiles_for(_lonlat(target), z))
+    xs, ys = [t[0] for t in tiles], [t[1] for t in tiles]
+    x0, y0 = min(xs), min(ys)
+    mosaic = np.full(((max(ys) - y0 + 1) * TILE, (max(xs) - x0 + 1) * TILE), np.nan)
+    for x, y in tiles:
+        elev = fetch(z, x, y)
+        if elev is not None:
+            r, c = (y - y0) * TILE, (x - x0) * TILE
+            mosaic[r : r + TILE, c : c + TILE] = elev
+    out = np.full(target.shape, np.nan)
+    reproject(
+        source=mosaic,
+        destination=out,
+        src_transform=tile_transform(z, x0, y0),
+        src_crs=WEB_MERCATOR,
+        src_nodata=np.nan,
+        dst_transform=target.transform,
+        dst_crs=target.crs,
+        dst_nodata=np.nan,
+        resampling=Resampling.bilinear,
+    )
+    return target.with_data(out)
+
+
+def fill_dem_gaps(dem: Grid, fetch: ContextFetch, z: int = 13) -> tuple[Grid, float]:
+    """``dem`` with NaN cells filled from context elevation; returns the filled share of cells."""
+    gaps = np.isnan(dem.data)
+    if not gaps.any():
+        return dem, 0.0
+    ctx = context_dem(dem, fetch, z).data
+    filled = np.where(gaps, ctx, dem.data)
+    share = float((gaps & ~np.isnan(ctx)).mean())
+    return dem.with_data(filled), share
+
+
+def relief_stops(dem: Grid) -> list[int]:
+    """Elevation percentiles (2, 35, 70, 90, 99) for the viewer's natural colour ramp."""
+    z = dem.data[~np.isnan(dem.data)]
+    return [int(v) for v in np.percentile(z, [2, 35, 70, 90, 99])] if z.size else []
+
+
 def _pad(
     lonlat: tuple[float, float, float, float], frac: float
 ) -> tuple[float, float, float, float]:
@@ -128,20 +187,28 @@ def write_terrain_tiles(
     out_dir: Path,
     zooms: range,
     context: ContextFetch | None = None,
-    context_pad: float = 0.6,
-    context_max_zoom: int = 12,
+    context_pad: dict[int, float] | None = None,
+    outside: float | None = None,
 ) -> dict[str, int]:
     """Terrarium tiles of ``dem`` (bilinear).
 
     Pixels outside the DEM come from ``context`` (global elevation tiles) when given, else they are
-    extended from the nearest DEM cells. Up to ``context_max_zoom`` the tile set also covers a
-    margin of ``context_pad`` x the region size, so a tilted view has terrain to the horizon.
+    extended from the nearest DEM cells. With context, the tile set also covers a margin around the
+    region (``context_pad``: zoom -> margin as a share of the region size; coarse zooms reach far,
+    for the horizon of a tilted view), so the 3D surface never ends in a flat edge nearby. With
+    ``outside`` (metres), pixels outside the DEM get that flat base instead and no context is used:
+    the region stands as a cut-out block that ends where its data ends.
     """
+    if context_pad is None:
+        context_pad = CONTEXT_PAD
+    if outside is not None:  # cut-out block: no surroundings, flat base around the region
+        context, context_pad = None, {}
     count = size = 0
     src = np.where(np.isnan(dem.data), -99999.0, dem.data)
     region = _lonlat(dem)
     for z in zooms:
-        cover = _pad(region, context_pad) if context and z <= context_max_zoom else region
+        pad = context_pad.get(z, 0.0) if context else 0.0
+        cover = _pad(region, pad) if pad else region
         for x, y in tiles_for(cover, z):
             dst = np.full((TILE, TILE), np.nan)
             reproject(
@@ -156,7 +223,11 @@ def write_terrain_tiles(
                 resampling=Resampling.bilinear,
             )
             known = ~np.isnan(dst)
-            if not known.all():
+            if outside is not None:
+                if not known.any():
+                    continue
+                dst = np.where(known, dst, outside)
+            elif not known.all():
                 ctx = context(z, x, y) if context else None
                 if ctx is not None:
                     dst = np.where(known, dst, ctx)
@@ -178,6 +249,103 @@ def write_terrain_tiles(
             count += 1
             size += len(data)
     return {"tiles": count, "bytes": size}
+
+
+def smooth_class_tiles(
+    classes: Grid,
+    colors: npt.NDArray[np.uint8],
+    out_dir: Path,
+    zooms: range,
+    smooth_m: float = 40.0,
+) -> dict[str, int]:
+    """Colour tiles of a class grid with smooth class boundaries instead of stair-stepped cells.
+
+    Each class's presence (0/1) is blurred over about ``smooth_m`` (two box filters, close to a
+    Gaussian), resampled bilinearly into each tile pixel, and the pixel takes the class with the
+    most weight: boundaries become curves at every zoom. Display only; values for inspection stay
+    exact (inspect tiles). ``classes.data``: class index, -1 no data, NaN outside.
+    """
+    from terrain_pipeline.terrain import uniform_mean
+
+    c = classes.data
+    inside = ~np.isnan(c)
+    win = max(1, round(smooth_m / classes.dx / 2)) * 2 + 1
+    ids = list(range(-1, len(colors)))
+    weights = []
+    for k in ids:
+        w = np.where(inside, (c == k).astype(np.float64), np.nan)
+        w = uniform_mean(uniform_mean(w, win), win) if win > 1 else w
+        weights.append(np.nan_to_num(w, nan=0.0).astype(np.float32))
+    inside_w = inside.astype(np.float32)
+    count = size = 0
+    for z in zooms:
+        for x, y in tiles_for(_lonlat(classes), z):
+            tr = tile_transform(z, x, y)
+
+            def warp(a: npt.NDArray[np.float32], tr: Any = tr) -> npt.NDArray[np.float32]:
+                dst = np.zeros((TILE, TILE), dtype=np.float32)
+                reproject(source=a, destination=dst, src_transform=classes.transform,
+                          src_crs=classes.crs, dst_transform=tr, dst_crs=WEB_MERCATOR,
+                          resampling=Resampling.bilinear)  # fmt: skip
+                return dst
+
+            cover = warp(inside_w)
+            if (cover < 0.5).all():
+                continue
+            stack = np.stack([warp(w) for w in weights])
+            best = np.array(ids)[np.argmax(stack, axis=0)]
+            cls = np.where(cover >= 0.5, best, -2)
+            rgba = render.classes_to_rgba(cls, colors, nodata=-1)
+            data = render.png_bytes(rgba)
+            path = out_dir / str(z) / str(x) / f"{y}.png"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            count += 1
+            size += len(data)
+    return {"tiles": count, "bytes": size}
+
+
+def simplify(ring: list[list[float]], tol: float) -> list[list[float]]:
+    """Douglas-Peucker simplification of a closed ring (removes the 25 m stair steps of a traced
+    raster outline before smoothing). Returns the ring closed; tiny rings may collapse to < 4."""
+    pts = np.asarray(ring[:-1] if ring and ring[0] == ring[-1] else ring, dtype=np.float64)
+    if len(pts) < 4:
+        return ring
+    # split the ring at its first point and the point farthest from it, simplify both halves
+    far = int(np.argmax(((pts - pts[0]) ** 2).sum(axis=1)))
+    keep = np.zeros(len(pts) + 1, dtype=bool)
+    loop = np.vstack([pts, pts[:1]])
+    keep[[0, far, len(pts)]] = True
+    stack = [(0, far), (far, len(pts))]
+    while stack:
+        a, b = stack.pop()
+        if b - a < 2:
+            continue
+        seg = loop[b] - loop[a]
+        rel = loop[a + 1 : b] - loop[a]
+        norm = math.hypot(seg[0], seg[1])
+        d = np.abs(seg[0] * rel[:, 1] - seg[1] * rel[:, 0]) / norm if norm else np.hypot(*rel.T)
+        i = int(np.argmax(d))
+        if d[i] > tol:
+            keep[a + 1 + i] = True
+            stack += [(a, a + 1 + i), (a + 1 + i, b)]
+    return [[float(x), float(y)] for x, y in loop[keep]]
+
+
+def chaikin(ring: list[list[float]], rounds: int = 2) -> list[list[float]]:
+    """Corner-cutting smoothing of a closed ring (keeps it closed)."""
+    pts = ring[:-1] if ring and ring[0] == ring[-1] else ring
+    for _ in range(rounds):
+        if len(pts) < 3:
+            break
+        nxt = []
+        for i, p in enumerate(pts):
+            q = pts[(i + 1) % len(pts)]
+            nxt.append([0.75 * p[0] + 0.25 * q[0], 0.75 * p[1] + 0.25 * q[1]])
+            nxt.append([0.25 * p[0] + 0.75 * q[0], 0.25 * p[1] + 0.75 * q[1]])
+        pts = nxt
+    out = [[round(p[0], 5), round(p[1], 5)] for p in pts]
+    return [*out, out[0]] if out else out
 
 
 def pack_inspect(
@@ -347,7 +515,14 @@ def exposure_zones(
         r, c = rows[sel].mean() + 0.5, cols[sel].mean() + 0.5
         cx, cy = ates.transform @ (c, r)
         (lon,), (lat,) = transform(ates.crs, "EPSG:4326", [cx], [cy])
-        geom = transform_geom(ates.crs, "EPSG:4326", polys[lab - 1], precision=5)
+        # outline drawn as a smooth curve: stair steps removed, then corners rounded (in metres)
+        raw = [[list(p) for p in r] for r in polys[lab - 1]["coordinates"]]
+        rings = [simplify(r, 0.8 * ates.dx) for r in raw]
+        if len(rings[0]) < 4:
+            rings[0] = raw[0]
+        smooth = [chaikin(r, rounds=3) for i, r in enumerate(rings) if i == 0 or len(r) >= 4]
+        geom = transform_geom(ates.crs, "EPSG:4326", {"type": "Polygon", "coordinates": smooth},
+                              precision=6)  # fmt: skip
         t = traps[sel]
         feats.append(
             {

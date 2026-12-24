@@ -1,13 +1,10 @@
-# Backcountry Ski Platform Spec for Claude Code
+# Backcountry Ski Platform Spec
 
 Dec 18, 2026 · @reyen
 
-> Saved verbatim from the owner's message on 2026-12-18. The product has since been renamed **Aspect**
+> Saved from the owner's message on 2026-12-18. The product has since been renamed **Aspect**
 > (docs/decisions/0002-name.md). Later owner decisions that change this spec are listed in
 > docs/STATUS.md under "Owner decisions"; where they conflict, the owner's later decision wins.
-
-To use: export this doc as Markdown, save it as SPEC.md in an empty repo, open Claude Code there, and type
-"Read SPEC.md and follow the Start now section."
 
 ## Project summary
 
@@ -54,8 +51,8 @@ Suggest a better one, and check it isn't an existing product's name.
 3. Small Conventional Commits; push to origin main after every session and milestone.
 4. Never force-push or rewrite pushed history unless I ask.
 5. Run tests before every push.
-6. No AI attribution: no Co-Authored-By: Claude trailer, "Generated with Claude Code" line, or any other AI
-   co-authorship marker in commits, pull requests, code comments, or docs.
+6. No AI attribution: no AI co-author trailer, "generated with" line, or any other AI co-authorship
+   marker in commits, pull requests, code comments, or docs.
 7. Never commit secrets (API keys go in a git-ignored .env with a .env.example), and never commit large data
    files; use download scripts and object storage instead.
 
@@ -248,8 +245,8 @@ Each ends with passing tests, a commit, and a push. Milestones 1–7 form a comp
 - [ ] 6. Tour planner: route drawing, GPX, profiles, slope and exposure along the route, time estimates, saving and sharing.
 - [ ] 7. Wind-loading visualizer with clear labeling.
 - [ ] 8. Trip report search: permitted ingestion, NLP extraction, hybrid search, map results, evaluation set.
-- [ ] 9. Offline-first mobile app: region downloads, GPS, track recording, offline queue and sync.
-- [ ] 10. Observation reporting: feature-flagged, offline-capable, forecaster review and export.
+- 9. Removed by the owner on 2026-12-23 (was: offline-first mobile app).
+- [ ] 10. Observation reporting: feature-flagged, forecaster review and export.
 - [ ] 11. Deployment and monitoring: production hosting, CDN tiles, ingestion alerts, analytics (privacy-respecting), feedback channel.
 - [ ] 12. Polish: README with demo GIF, architecture diagram, results tables, and final review.
 
