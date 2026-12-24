@@ -45,8 +45,6 @@ Last updated 2026-12-24. Read this first, then SPEC.md, docs/REGIONS.md, docs/DA
 
 1. **Name:** Aspect (decision 0002). Known overlap with the "Aspect Avy" app.
 2. **Repos:** new public repo reyenpatel/aspect. reyenpatel/Prediction-Desk is a separate project; leave it untouched.
-3. **No outreach to organizations.** Use only publicly available online data. No partner center, no emailed
-   permission requests. (Affects Safety principle 6 expert review and Feature 7; see open items.)
 4. **Regions** (2026-12-23): there is no main region. Central Wasatch, Vail, Whistler and Zermatt are equally
    important; features should cover all four, or say plainly what a region lacks.
 5. **Validation (decision 0003):** validate against the published expert consensus maps for Bow Summit and
@@ -88,7 +86,5 @@ uv run python -m conditions_ingest.run --serve     # refresh conditions on sched
 - Tour time estimates are unchecked: recorded tours (GPX with times) would allow a comparison.
 - No wind readings in the Wasatch, Vail or Whistler: the open station networks there have no working wind sensor.
 - Avalanche Canada's terms forbid reproduction without written consent, so its forecasts are not used.
-- Safety principle 6 (expert review before launch) conflicts with "no outreach": the product must not be
-  promoted publicly until the owner resolves this.
 - Feature 7 (observation reporting) stays behind a feature flag with test data only.
 - GitHub CLI token in the cloud container was invalid; the owner creates repos manually.
