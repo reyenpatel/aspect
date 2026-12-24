@@ -99,3 +99,6 @@ def test_packaged_pages_link_to_each_other(tmp_path):
         assert 'src="conditions.js"' in text
         assert 'data-data="conditions/"' in text
         assert not [repo for repo, _ in PAGE_LINKS if repo in text]
+    assert 'src="tour.js"' in (tmp_path / "explore.html").read_text(encoding="utf-8")
+    assert (tmp_path / "tour.js").exists()
+    assert (tmp_path / "planner.js").exists()

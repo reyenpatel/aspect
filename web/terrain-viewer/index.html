@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aspect terrain viewer</title>
-<meta name="claude:search" content="Interactive 3D avalanche terrain map. Tilt and rotate mountain terrain draped with an automated avalanche terrain exposure (ATES) rating and slope-angle shading, browse a list of complex and extreme slope faces and fly to each, and click any spot to see its rating, slope, aspect and elevation.">
+<meta name="claude:search" content="Interactive 3D avalanche terrain map. Tilt and rotate mountain terrain draped with an automated avalanche terrain exposure (ATES) rating and slope-angle shading, browse a list of complex and extreme slope faces and fly to each, click any spot to see its rating, slope, aspect and elevation, and draw a ski tour to get its elevation profile, steep parts, exposure classes and a time estimate, with GPX import and export.">
 <link href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" rel="stylesheet">
 <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
 <style>
@@ -56,6 +56,8 @@
   table.kv td:first-child { color: #a3a6aa; }
 </style>
 <script src="../conditions/conditions.js" data-data="../../conditions/" data-page="../conditions/#" data-explorer="../terrain-viewer/?tiles=/tiles/"></script>
+<script src="../tour/tour.js"></script>
+<script src="../tour/planner.js"></script>
 </head>
 <body>
 <div id="map"></div>
@@ -113,7 +115,7 @@
 <div id="readout" class="card"></div>
 <script>
 // Usage: serve the repo root (python -m http.server) and open
-//   /web/terrain-viewer/?tiles=/tiles/central_wasatch
+//   /web/terrain-viewer/?tiles=/tiles/central_wasatch   (add #plan to open the tour planner)
 // Or, packaged by tools/build_prototype.py: open index.html beside tiles/, region chosen by #name.
 const params = new URLSearchParams(location.search);
 let base, baseUrl;
@@ -286,7 +288,7 @@ async function chooseBase() {
   if (params.get("tiles")) return params.get("tiles");
   const idx = await fetch("tiles/index.json").then(r => r.ok ? r.json() : null).catch(() => null);
   if (!idx || !idx.regions.length) return "/tiles/central_wasatch";
-  const want = decodeURIComponent(location.hash.slice(1));
+  const want = decodeURIComponent(location.hash.slice(1)).replace(/-plan$/, "");
   const r = idx.regions.find(r => r.name === want) || idx.regions.find(r => r.name === "vail") || idx.regions[0];
   return `tiles/${r.name}`;
 }
@@ -407,6 +409,7 @@ chooseBase().then(b => {
     if (validZones(explore.zones)) loadZones(explore.zones);
     if (explore.labels && explore.labels.file) loadLabels(explore.labels);
     if (explore.inspect) setupInspect(explore.inspect, explore.terrain);
+    Planner.init(regionName, /(^#|-)plan$/.test(location.hash));  // #vail-plan opens the tour planner
   });
 
   const bm = document.getElementById("basemap");
@@ -680,6 +683,7 @@ function setupInspect(meta, terrain) {
   map.getCanvas().addEventListener("mouseleave", () => { ro.style.display = "none"; });
 
   map.on("click", async ev => {
+    if (Planner.active) return;  // clicks draw the tour
     const { v, m } = await read(ev.lngLat);
     const zone = map.getLayer("zones-fill") ? map.queryRenderedFeatures(ev.point, { layers: ["zones-fill"] })[0] : null;
     let html;
@@ -728,10 +732,10 @@ fetch(new URL("index.json", root)).then(r => r.ok ? r.json() : null).then(index 
   });
   sel.hidden = false;
   sel.addEventListener("change", () => {
-    if (!params.get("tiles")) { location.hash = sel.value; location.reload(); return; }
+    if (!params.get("tiles")) { location.hash = sel.value + (Planner.active ? "-plan" : ""); location.reload(); return; }
     const p = new URLSearchParams(location.search);
     p.set("tiles", new URL(sel.value, root).pathname);
-    location.search = p.toString();
+    location.href = `?${p}${Planner.active ? "#plan" : ""}`;
   });
 }).catch(() => {});
 }

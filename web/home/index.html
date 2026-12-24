@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aspect</title>
-<meta name="claude:search" content="Home page of Aspect, an avalanche terrain planning aid, set in a black, serif, editorial style with large 3D mountain renders. Pick a mountain region to open in the 3D explorer, see each region's area and share of avalanche terrain exposure classes, learn how to read the colour code, and find links to the official avalanche forecasts and courses.">
+<meta name="claude:search" content="Home page of Aspect, an avalanche terrain planning aid, set in a black, serif, editorial style with large 3D mountain renders. Pick a mountain region to open in the 3D explorer, plan a tour, see each region's area and share of avalanche terrain exposure classes, learn how to read the colour code, and find links to the official avalanche forecasts and courses.">
 <style>
 :root{color-scheme:dark;--bg:#050505;--ink:#efece4;--soft:#a9a59b;--line:#2a2826;--gold:#c9b98f;
   --c1:#2878eb;--c2:#ffd400;--c3:#ff7a00;--c4:#de121e}
@@ -51,7 +51,7 @@ section{padding:72px 0}
 .scale div{padding:20px 18px 0 0}
 .scale .chip{height:10px;margin-bottom:14px}
 .scale h3{font-size:26px;margin-bottom:6px}.scale p{margin:0;color:var(--soft);font-size:16px}
-.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;margin-top:30px}
+.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;margin-top:30px}
 .steps h3{font-size:26px;margin-bottom:8px;font-style:italic}.steps p{margin:0;color:var(--soft)}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px;margin:34px 0 10px}
 .stats b{display:block;font-weight:400;font-size:clamp(48px,6vw,72px);line-height:1;color:var(--ink)}
@@ -123,7 +123,7 @@ footer{padding:36px 0 60px;font-size:14px;color:#7d7a72;border-top:1px solid var
   <section id="explore">
     <div class="wrap">
       <p class="kicker">In the explorer</p>
-      <h2>Three ways in</h2>
+      <h2>Four ways in</h2>
       <div class="steps">
         <div><h3>Turn the range</h3><p>Drag with the right mouse button, or hold Ctrl and drag, to tilt and rotate.
           Raise the height exaggeration to read the shape of every face.</p></div>
@@ -131,6 +131,8 @@ footer{padding:36px 0 60px;font-size:14px;color:#7d7a72;border-top:1px solid var
           height, outlined in white on the map. Choose one and the view flies in front of it.</p></div>
         <div><h3>Touch a slope</h3><p>See its class, angle, aspect and elevation, and what drives the rating:
           a start zone, runout from above, forest, cliffs or gullies.</p></div>
+        <div><h3>Draw a tour</h3><p>Sketch a line on the mountain, or import a GPX file. See its profile, climb, time
+          estimate, steepest parts and the classes it crosses, and export it for a watch. Tours stay in your browser.</p></div>
       </div>
     </div>
   </section>
@@ -198,6 +200,7 @@ footer{padding:36px 0 60px;font-size:14px;color:#7d7a72;border-top:1px solid var
             <div class="barlab">${ATES.slice(1).map(([n, c], i) => `<span><i style="background:${c}"></i>${n.toLowerCase()} ${pct(share[i + 1] || 0)}</span>`).join("")}</div>` : ""}
           ${fc ? `<p class="fc" data-forecast="${esc(r.name)}">Forecast: <a href="${esc(fc)}" target="_blank" rel="noopener">${esc(r.forecast.name)}</a></p>` : ""}
           <div class="btns"><a class="btn" href="explore.html#${encodeURIComponent(r.name)}">Enter in 3D</a>
+            <a class="btn" href="explore.html#${encodeURIComponent(r.name)}-plan">Plan a tour</a>
             <a class="btn" href="${esc(Aspect.pageUrl(r.name))}">Conditions</a></div>
         </div></article>`;
     }).join("");

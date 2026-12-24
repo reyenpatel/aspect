@@ -1,6 +1,6 @@
 # Design
 
-Status: milestones 3 (terrain pipeline), 4 (exposure classification) and 5 (conditions hub) built. Sections fill in as milestones land.
+Status: milestones 3 (terrain pipeline), 4 (exposure classification), 5 (conditions hub) and 6 (tour planner) built. Sections fill in as milestones land.
 
 ## Architecture
 
@@ -93,7 +93,27 @@ the storage choice.
 avalanche.org gives one overall rating per zone. Ratings by elevation, avalanche problems and the discussion
 are only on the center's page, which every rating links to.
 
+## Tour planner (milestone 6)
+
+Open it with "Plan a tour" in the 3D explorer, or directly with `#plan` (`explore.html#vail-plan` in the
+packaged copy). Decision 0006 explains why it has no server.
+
+| Step | Where | Notes |
+|---|---|---|
+| Draw | `planner.js` | click adds a point, drag moves one, dragging the line inserts one; undo/redo, reverse, return the same way |
+| Sample | `Tour.sample` | every 10 m or closer (coarser past 80 km), always including the drawn points |
+| Read | `readTerrain` | bilinear elevation from `terrain/` (z14); class, slope, aspect, start zone and runout from `inspect/`. Outside the mapped area both are "no data" and the totals leave that part out, with a notice |
+| Climb and descent | `Tour.turns` | sums between turning points; ups and downs under 5 m are ignored |
+| Steep parts | `Tour.analyze` | slope at or above the chosen angle (20-50°, default 30°); gaps up to 20 m are bridged |
+| Time | `Tour.analyze` | Munter method over stretches of about 200 m |
+| GPX | `Tour.parseGpx`, `toGpx` | reads the longest track (or route), drops points that change it by under 1 m; writes a track with a point at least every 50 m and this map's elevation |
+
+Magenta marks steep parts because blue, yellow, orange and red already mean ATES classes.
+
 ## Known limitations
+
+- **The planner reads the line only.** Slopes beside or above it can be steeper; runout from above is shown where
+  the model puts it. Time estimates have not been compared with recorded tours.
 
 - **Exposure classes are automated.** Measured agreement with experts is 69-82% in-sample and 62-68% on a
   held-out site, in two Canadian areas only; accuracy in the Wasatch is assumed, not measured.

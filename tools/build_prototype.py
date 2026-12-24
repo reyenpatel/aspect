@@ -103,6 +103,8 @@ def region_summary(name: str, manifest: dict[str, Any], data_root: Path) -> dict
 # How pages find each other: (path in the repository, path in the packaged folder).
 PAGE_LINKS = (
     ('src="../conditions/conditions.js"', 'src="conditions.js"'),
+    ('src="../tour/tour.js"', 'src="tour.js"'),
+    ('src="../tour/planner.js"', 'src="planner.js"'),
     ('data-data="../../conditions/"', 'data-data="conditions/"'),
     ('data-page="../conditions/#"', 'data-page="conditions.html#"'),
     ('data-explorer="../terrain-viewer/?tiles=/tiles/"', 'data-explorer="explore.html#"'),
@@ -124,6 +126,8 @@ def copy_pages(out: Path) -> None:
     copy_page(ROOT / "web/terrain-viewer/index.html", out / "explore.html")
     copy_page(ROOT / "web/conditions/index.html", out / "conditions.html")
     shutil.copy(ROOT / "web/conditions/conditions.js", out / "conditions.js")
+    for name in ("tour.js", "planner.js"):
+        shutil.copy(ROOT / "web/tour" / name, out / name)
     if (ROOT / "conditions").is_dir():
         shutil.copytree(ROOT / "conditions", out / "conditions", dirs_exist_ok=True)
 

@@ -74,3 +74,10 @@ Each verification records date, the exact page or document read, and anything re
 - 2026-12-23 · Avalanche Canada terms re-read, unchanged: no reproduction without written consent.
 - 2026-12-23 · BC Data Catalogue, "Current Season Automated Snow Weather Station Data": Open Government Licence -
   British Columbia.
+
+## Methods
+
+- **Munter method** (tour planner time estimate): a published rule of thumb, not a dataset. Formula, the uphill
+  rate (4) and the ski descent rate (10) are from [Backcountry Access](https://backcountryaccess.com/en-cz/blog/p/how-to-calculate-backcountry-touring-time-based-distance-elevation-gain)
+  (read 2026-12-24). The rate for gentle ground (6) is the one commonly quoted for flat travel on foot; it was
+  seen only in search excerpts, not read at a source.

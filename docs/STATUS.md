@@ -1,6 +1,6 @@
 # Status and handoff
 
-Last updated 2026-12-23. Read this first, then SPEC.md, docs/REGIONS.md, docs/DATA_SOURCES.md and docs/decisions/.
+Last updated 2026-12-24. Read this first, then SPEC.md, docs/REGIONS.md, docs/DATA_SOURCES.md and docs/decisions/.
 
 ## Where things are
 
@@ -31,7 +31,10 @@ Last updated 2026-12-23. Read this first, then SPEC.md, docs/REGIONS.md, docs/DA
   forecasts, snow stations and weather for all four regions into `conditions/`; `web/conditions/` shows them, and
   the home page and explorer show the official rating. See docs/DESIGN.md and decision 0005.
   Observations are links to the publishers only: no source found so far clearly allows collection.
-- Next: milestone 6 (tour planner). Milestone 9 (offline mobile app) is removed.
+- Milestone 6 (tour planner, 2026-12-24): built, in the 3D explorer for all four regions. Draw or import a line; see
+  its profile, climb, steep parts, ATES classes and a Munter time estimate; save it in the browser; export GPX.
+  See docs/DESIGN.md and decision 0006.
+- Next: milestone 7 (wind-loading visualizer). Milestone 9 (offline mobile app) is removed.
 
 ## Owner decisions (override SPEC.md where they conflict)
 
@@ -64,7 +67,7 @@ uv run python -m terrain_pipeline.osf_experiment --canopy meta --params pipeline
 uv run python -m terrain_pipeline.run              # Central Wasatch rasters + tiles (~2 min)
 uv run python -m terrain_pipeline.run --region pipeline/regions/vail.toml   # also whistler, zermatt
 uv run python -m conditions_ingest.run --serve     # refresh conditions on schedule and serve the repo;
-                                                   # open /web/conditions/ or /web/terrain-viewer/?tiles=/tiles/vail
+                                                   # open /web/conditions/ or /web/terrain-viewer/?tiles=/tiles/vail#plan
 ```
 
 ## Open items
@@ -75,6 +78,7 @@ uv run python -m conditions_ingest.run --serve     # refresh conditions on sched
 
 - Observations: CAIC and Avalanche Canada forbid collection; the Utah Avalanche Center's terms are unclear
   (docs/DATA_SOURCES.md). Owner to decide whether to list Utah's.
+- Tour time estimates are unchecked: recorded tours (GPX with times) would allow a comparison.
 - No wind readings in the Wasatch, Vail or Whistler: the open station networks there have no working wind sensor.
 - Avalanche Canada's terms forbid reproduction without written consent, so its forecasts are not used.
 - Safety principle 6 (expert review before launch) conflicts with "no outreach": the product must not be

@@ -7,7 +7,7 @@ and trip report search, brought together in one place.
 > avalanche center's forecast is the authority. Nothing here replaces avalanche education, a partner,
 > rescue gear or professional judgment.
 
-**Status:** milestones 1-5 done: conditions hub (official forecasts, snow stations, weather; observations are links only), terrain pipeline
+**Status:** milestones 1-6 done: tour planner (profile, steep parts, exposure and time along a drawn or GPX route), conditions hub (official forecasts, snow stations, weather; observations are links only), terrain pipeline
 (Central Wasatch, Vail, Whistler, Zermatt; 10 m) and an automated avalanche
 terrain exposure (ATES) classifier. Agreement with published expert maps in Canada: 69-82% on the sites
 it was fitted to, 62-68% on a held-out site ([results](docs/RESULTS.md)). Every number in this repo comes
@@ -22,6 +22,7 @@ python tools/safety_lint.py   # rejects "safe"/"go"-style wording in user-facing
 uv run python -m terrain_pipeline.run   # fetch data, build terrain + exposure layers and tiles
 uv run python -m conditions_ingest.run --serve   # live forecasts, snow and weather: open /web/conditions/
 python -m http.server                   # open /web/terrain-viewer/?tiles=/tiles/central_wasatch
+                                        # add #plan to open the tour planner
 ```
 
 ### Launchable prototype
